@@ -9,8 +9,7 @@ import urllib.error
 import urllib.request
 
 REVISION = "9093de6d931686152ad0570b82fe5cbde10bd8cb"
-# The pinned extension declares Indonesian QWERTY but omits its own JSON file.
-# It is explicitly represented by the upstream generic QWERTY data, not silently dropped.
+EXPECTED_LAYOUT_COUNT = 77
 LAYOUT_ALIASES = {"indonesian": "qwerty"}
 BASE = (
     "https://raw.githubusercontent.com/florisboard/florisboard/"
@@ -37,9 +36,19 @@ def fetch_json(url: str):
     raise RuntimeError(f"Unable to fetch pinned layout data: {url}") from last_error
 
 
+def is_unicode_scalar(value) -> bool:
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= 0x10FFFF
+        and not 0xD800 <= value <= 0xDFFF
+    )
+
+
 def validate_key(key, location: str) -> None:
     if not isinstance(key, dict):
         raise ValueError(f"{location}: key must be an object")
+
     kind = key.get("$", "text")
     selector_fields = {
         "case_selector": ("lower", "upper"),
@@ -56,23 +65,29 @@ def validate_key(key, location: str) -> None:
             branch = key.get(field)
             if branch is not None:
                 validate_key(branch, location + "." + field)
-        return
-    if kind == "multi_text_key":
-        points = key.get("codePoints")
+
+    points = key.get("codePoints")
+    if points is not None:
         if not isinstance(points, list) or not points:
-            raise ValueError(f"{location}: multi_text_key has no codePoints")
-        if not all(isinstance(cp, int) and 0 <= cp <= 0x10FFFF for cp in points):
-            raise ValueError(f"{location}: invalid Unicode code point")
-        if not isinstance(key.get("label"), str) or not key["label"]:
-            raise ValueError(f"{location}: multi_text_key has no label")
-    else:
+            raise ValueError(f"{location}: codePoints must be a non-empty list")
+        if not all(is_unicode_scalar(cp) for cp in points):
+            raise ValueError(f"{location}: invalid Unicode scalar value")
+
+    if kind not in selector_fields:
         label = key.get("label")
         if not isinstance(label, str) or not label:
-            raise ValueError(f"{location}: key has no usable label")
+            if not points:
+                raise ValueError(f"{location}: key has no usable label or codePoints")
+
     code = key.get("code")
     # Negative values are upstream sentinel codes (for example Kurdish "وو").
-    if code is not None and (not isinstance(code, int) or not -(2**31) <= code <= 0x10FFFF):
+    if code is not None and (
+        not isinstance(code, int)
+        or isinstance(code, bool)
+        or not -(2**31) <= code <= 0x10FFFF
+    ):
         raise ValueError(f"{location}: invalid key code")
+
     popup = key.get("popup")
     if popup is not None:
         if not isinstance(popup, dict):
@@ -88,6 +103,8 @@ def validate_key(key, location: str) -> None:
 
 
 def validate_layout(item, rows) -> None:
+    if not isinstance(item, dict):
+        raise ValueError("layout metadata must be an object")
     if not isinstance(rows, list) or not rows:
         raise ValueError("layout has no rows")
     for row_index, row in enumerate(rows):
@@ -97,37 +114,37 @@ def validate_layout(item, rows) -> None:
             validate_key(key, f"row {row_index}, key {key_index}")
     direction = item.get("direction", "ltr")
     if direction not in ("ltr", "rtl"):
-        raise ValueError(f"invalid layout direction: {direction}")
+        raise ValueError(f"invalid direction: {direction}")
+    authors = item.get("authors", [])
+    if not isinstance(authors, list) or not all(isinstance(author, str) for author in authors):
+        raise ValueError("authors must be a list of strings")
 
 
 def main() -> None:
     manifest = fetch_json(BASE + "extension.json")
     declared = manifest.get("layouts", {}).get("characters", [])
-    if not declared:
-        raise RuntimeError("Pinned upstream manifest contains no character layouts")
+    if not isinstance(declared, list) or len(declared) != EXPECTED_LAYOUT_COUNT:
+        raise RuntimeError(
+            f"Pinned upstream manifest must declare {EXPECTED_LAYOUT_COUNT} layouts"
+        )
 
     layouts = []
     failures = []
     ids = set()
     rows_cache = {}
     for item in declared:
-        layout_id = item.get("id", "")
+        layout_id = item.get("id", "") if isinstance(item, dict) else ""
         if not layout_id or "/" in layout_id or ".." in layout_id or layout_id in ids:
             failures.append(f"Invalid or duplicate layout id: {layout_id!r}")
             continue
         ids.add(layout_id)
         try:
             source_layout_id = LAYOUT_ALIASES.get(layout_id, layout_id)
-            if source_layout_id in rows_cache:
-                rows = rows_cache[source_layout_id]
-            else:
-                try:
-                    rows = fetch_json(BASE + f"layouts/characters/{source_layout_id}.json")
-                except RuntimeError:
-                    if layout_id not in LAYOUT_ALIASES:
-                        raise
-                    raise
-                rows_cache[source_layout_id] = rows
+            if source_layout_id not in rows_cache:
+                rows_cache[source_layout_id] = fetch_json(
+                    BASE + f"layouts/characters/{source_layout_id}.json"
+                )
+            rows = rows_cache[source_layout_id]
             validate_layout(item, rows)
             layouts.append({
                 "id": layout_id,
@@ -136,14 +153,12 @@ def main() -> None:
                 "authors": item.get("authors", []),
                 "modifier": item.get("modifier"),
                 "sourceLayoutId": source_layout_id,
-                # Preserve structured keys (case selectors, multi-codepoint keys,
-                # auto-text keys) instead of flattening them to display strings.
                 "rows": rows,
             })
         except Exception as error:
             failures.append(f"{layout_id}: {error}")
 
-    if failures or len(layouts) != len(declared):
+    if failures or len(layouts) != EXPECTED_LAYOUT_COUNT:
         raise RuntimeError(
             "Layout import is incomplete; refusing to generate partial asset: "
             + "; ".join(failures)

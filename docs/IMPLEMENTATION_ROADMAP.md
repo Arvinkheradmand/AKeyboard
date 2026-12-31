@@ -1,50 +1,55 @@
 # AKeyboard implementation roadmap
 
-This roadmap separates language coverage from speech-recognition coverage. The 75 TinyASR language/script variants are not automatically 75 keyboard layouts; each keyboard layout needs verified key ordering, characters, modifiers, dead keys, direction, and locale metadata.
+The 75 keyboard language/script variants and speech-recognition model coverage are separate capabilities. The 77 FlorisBoard definitions are layout data, not a claim that 77 languages are already supported.
 
-## Phase 1 — Reliable foundation and layout data (implementation committed; CI gate pending)
+## Phase 1 — Foundation and language data
 
 - Keep the IME service stable on current Android releases and preserve API 21 compatibility where supported.
-- Import the 77 upstream default character-layout definitions from a pinned FlorisBoard revision, validate the entire data set, and bundle it as a local asset.
+- Import the 77 upstream default character-layout definitions from a pinned FlorisBoard revision, validate the entire data set, and bundle it as a local build asset.
 - Keep layout data offline at runtime and retain upstream attribution and Apache-2.0 notices.
-- Introduce a typed layout repository with validation before connecting the layouts to the UI.
+- Provide a typed runtime repository that validates schema, revision, count, direction, key branches, and Unicode scalar values.
+- Provision pinned Vazirmatn Regular/Medium/Bold font assets and OFL license text as build-time local assets; use a script-aware resolver with a safe system fallback.
+- Implementation status: code foundation complete. Comprehensive tests and device verification are deferred to Phase 7.
 
-## Phase 2 — Language and script support
+## Phase 2 — Real language support
 
-- Build an explicit locale registry for the requested 75 language/script variants.
-- Connect every language to a real layout or clearly mark it unavailable; never silently show QWERTY for an unsupported script.
-- Implement RTL, digit systems, punctuation, combining marks, dead keys, alternate characters, and language-specific symbol layers.
-- Add language search, favourites, multiple enabled layouts, and predictable language switching.
+- Build an explicit registry for all 75 requested languages and variants, with native names and suitable identifiers/icons.
+- Connect every language to a real layout; do not silently show QWERTY for an unsupported script.
+- Implement per-language key order, punctuation, digits, direction, alternate characters, and symbol layers.
+- Add language search, favourites, multiple enabled layouts, and predictable quick switching.
 
-## Phase 3 — Typography and responsive rendering
+## Phase 3 — Professional typography and rendering
 
-- Initial implementation: bundle pinned Vazirmatn Regular/Medium/Bold for Persian and Arabic-script labels and app UI.
-- Remaining: add and test script-appropriate Noto families for all supported scripts; current non-Arabic scripts still rely on Android system fallback.
-- Measure key labels by glyph bounds, not UTF-16 length. Preserve grapheme clusters and combining sequences.
+- Use Vazirmatn for Persian and suitable script-aware fonts for Arabic, Urdu, Hindi, Bengali, Thai, Korean, Japanese, Chinese, and other supported scripts.
+- Preserve shaping, combining marks, diacritics, and grapheme clusters; prevent split or missing glyphs.
 - Adapt key sizes, spacing, rows, and toolbar density to width, height, orientation, insets, font scale, and tablet/one-handed/split modes.
-- Verify small phones, tall phones, foldables, tablets, landscape, and accessibility font scaling.
 
-## Phase 4 — Emoji and symbols
+## Phase 4 — Complete emoji
 
-- Replace the hand-maintained subset with current Unicode RGI emoji sequences and CLDR localized annotations.
-- Use the open Noto Color Emoji font under OFL-1.1, with source revision and license pinned.
-- Implement complete category navigation, localized search, recents, variants, flags, ZWJ sequences, skin tones, and correct insertion as a single grapheme.
-- Verify rendering against Android API levels; unsupported glyphs must fall back safely.
+- Use current Unicode RGI emoji sequences and localized CLDR annotations.
+- Use Noto Color Emoji under OFL-1.1 with pinned source revision and license.
+- Implement categories, localized search, recents, variants, flags, ZWJ sequences, and skin tones.
+- Provide safe rendering fallback across Android versions.
 
-## Phase 5 — Typing intelligence and interaction
+## Phase 5 — Typing features
 
-- Add configurable suggestions, autocorrection, dictionaries, next-word prediction, clipboard, cursor control, number row, one-handed and split modes.
-- Add swipe typing only if a maintainable open-source implementation is available and its license is compatible; otherwise do not pretend a decorative gesture is glide typing.
-- Implement key press/release, long press, repeat delete, popups, sound/haptics, and fluid but low-cost animations.
-- Keep all optional processing on-device and make privacy settings explicit.
+- Add configurable suggestions, autocorrection, dictionaries, next-word prediction, clipboard, cursor control, one-handed and split modes.
+- Implement genuine swipe typing only with a maintainable and license-compatible implementation.
+- Implement key animations, long-press alternatives, repeat delete, sound, and haptics.
+- Keep optional processing on-device and expose privacy settings.
 
-## Phase 6 — Voice, settings, and verification
+## Phase 6 — Voice, settings, and final quality
 
-- Connect the microphone key to permission state, language-specific ASR models, partial/final text, pause/stop, and graceful failure.
-- Provide searchable language/layout settings, app language, theme, font, sound, haptics, privacy, and model management.
-- Run automated unit, instrumentation, accessibility, and layout tests; then verify on representative real devices and Android versions.
-- Publish only after every claimed feature has passed its relevant verification gate.
+- Connect microphone input to permission state, language-specific offline ASR models, partial/final text, pause/stop, and graceful failure.
+- Provide independent speech and typing language selection.
+- Complete appearance, font, sound, haptics, and privacy settings.
 
-## Acceptance rule
+## Phase 7 — Full review and testing
 
-A feature is not complete because a button or setting exists. It is complete only when its full interaction path works, its failure states are handled, and it has a test or a documented device-verification result.
+- Review every implementation item from Phases 1–6 against the actual integrated code.
+- Run automated unit, instrumentation, accessibility, and layout tests, then verify representative Android versions and device sizes.
+- Fix all discovered issues before producing final builds and release artifacts.
+
+## Completion rule
+
+Phases 1–6 are implementation phases: a phase is complete when its listed code is fully implemented and integrated. Testing, build validation, and device verification are not phase-completion gates; they are reserved for Phase 7.

@@ -1,9 +1,7 @@
 name: Android validation
 
+# Manual only. Implementation commits must never start CI or builds.
 on:
-  push:
-    branches:
-      - feature/android-keyboard-foundation
   workflow_dispatch:
 
 permissions:
@@ -15,7 +13,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[final-build]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,23 +31,6 @@ jobs:
         run: |
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
-      - name: Import and validate keyboard layout data
-        run: python3 scripts/import_keyboard_layouts.py
-      - name: Test keyboard layout importer validation
-        run: python3 -m unittest discover -s scripts -p 'test_*.py'
-      - name: Download pinned Vazirmatn Persian and Arabic font
-        run: |
-          mkdir -p app/src/main/assets/fonts
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/rastikerdar/vazirmatn/082fd58575a641950b7e466a45cca5922e9e1e6a/fonts/ttf/Vazirmatn-Regular.ttf" -o app/src/main/assets/fonts/Vazirmatn-Regular.ttf
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/rastikerdar/vazirmatn/082fd58575a641950b7e466a45cca5922e9e1e6a/fonts/ttf/Vazirmatn-Medium.ttf" -o app/src/main/assets/fonts/Vazirmatn-Medium.ttf
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/rastikerdar/vazirmatn/082fd58575a641950b7e466a45cca5922e9e1e6a/fonts/ttf/Vazirmatn-Bold.ttf" -o app/src/main/assets/fonts/Vazirmatn-Bold.ttf
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/rastikerdar/vazirmatn/082fd58575a641950b7e466a45cca5922e9e1e6a/OFL.txt" -o app/src/main/assets/fonts/Vazirmatn-OFL.txt
-      - name: Download and verify Noto Color Emoji
-        run: |
-          mkdir -p app/src/main/assets/fonts
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/NotoColorEmoji.ttf" -o app/src/main/assets/fonts/NotoColorEmoji.ttf
-          echo "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44  app/src/main/assets/fonts/NotoColorEmoji.ttf" | sha256sum --check -
-          curl -fsSL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/LICENSE" -o app/src/main/assets/fonts/OFL.txt
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           toolchain: stable

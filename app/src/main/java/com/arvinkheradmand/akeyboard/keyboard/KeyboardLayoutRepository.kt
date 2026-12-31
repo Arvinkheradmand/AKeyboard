@@ -5,11 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Reads the pinned, build-time imported layout pack.
- * Structured keys are preserved so later phases can implement alternate/case-selector
- * behavior without losing upstream Unicode code points.
+ * Reads the immutable, build-time imported FlorisBoard layout pack.
+ * No network access or upstream parsing is performed by the IME at runtime.
  */
 internal object KeyboardLayoutRepository {
+    const val SOURCE_REVISION = "9093de6d931686152ad0570b82fe5cbde10bd8cb"
+    const val EXPECTED_LAYOUT_COUNT = 77
+
     data class Key(
         val label: String,
         val alternateLabel: String?,
@@ -26,30 +28,54 @@ internal object KeyboardLayoutRepository {
         val isRtl: Boolean,
         val authors: List<String>,
         val modifier: String?,
+        val sourceLayoutId: String?,
         val rows: List<List<Key>>
     )
 
-    @Volatile
-    private var cached: List<Layout>? = null
+    @Volatile private var cached: List<Layout>? = null
 
     fun all(context: Context): List<Layout> {
         cached?.let { return it }
         synchronized(this) {
             cached?.let { return it }
-            val json = context.assets.open("keyboard_layouts.json")
-                .bufferedReader(Charsets.UTF_8)
-                .use { it.readText() }
-            return parse(json).also { cached = it }
+            val json = try {
+                context.applicationContext.assets.open("keyboard_layouts.json")
+                    .bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } catch (error: Exception) {
+                throw IllegalStateException(
+                    "AKeyboard layout asset is missing or unreadable; run the pinned import before packaging.",
+                    error
+                )
+            }
+            return try {
+                parseInternal(json, requirePinnedPack = true).also { cached = it }
+            } catch (error: Exception) {
+                throw IllegalStateException("AKeyboard layout asset failed validation.", error)
+            }
         }
     }
 
-    fun find(context: Context, id: String): Layout? =
-        all(context).firstOrNull { it.id == id }
+    fun find(context: Context, id: String): Layout? = all(context).firstOrNull { it.id == id }
 
-    internal fun parse(json: String): List<Layout> {
+    // Kept independently parseable for focused parser tests and future import tooling.
+    internal fun parse(json: String): List<Layout> =
+        parseInternal(json, requirePinnedPack = false)
+
+    private fun parseInternal(json: String, requirePinnedPack: Boolean): List<Layout> {
         val root = JSONObject(json)
         require(root.optInt("schema") == 1) { "Unsupported keyboard layout schema" }
+        val revision = root.optString("sourceRevision")
+        if (requirePinnedPack || revision.isNotBlank()) {
+            require(revision == SOURCE_REVISION) { "Unexpected FlorisBoard source revision: $revision" }
+        }
+
         val source = root.getJSONArray("layouts")
+        if (requirePinnedPack) {
+            require(source.length() == EXPECTED_LAYOUT_COUNT) {
+                "Expected $EXPECTED_LAYOUT_COUNT layouts, found " + source.length()
+            }
+        }
+
         val result = ArrayList<Layout>(source.length())
         val ids = HashSet<String>()
         for (i in 0 until source.length()) {
@@ -70,20 +96,24 @@ internal object KeyboardLayoutRepository {
             require(rows.isNotEmpty()) { "No rows in keyboard layout: $id" }
             val direction = item.optString("direction", "ltr")
             require(direction == "ltr" || direction == "rtl") { "Invalid direction in $id" }
-            result.add(
-                Layout(
-                    id = id,
-                    label = item.optString("label", id),
-                    isRtl = direction == "rtl",
-                    authors = item.optJSONArray("authors").toStringList(),
-                    modifier = item.optString("modifier").takeIf { it.isNotBlank() && it != "null" },
-                    rows = rows
-                )
-            )
+            val label = item.optString("label", id)
+            require(label.isNotBlank()) { "Empty label in keyboard layout: $id" }
+
+            result.add(Layout(
+                id = id,
+                label = label,
+                isRtl = direction == "rtl",
+                authors = item.optJSONArray("authors").toStringList(),
+                modifier = item.optString("modifier").takeIf { it.isNotBlank() && it != "null" },
+                sourceLayoutId = item.optString("sourceLayoutId").takeIf { it.isNotBlank() && it != "null" },
+                rows = rows
+            ))
         }
-        require(result.isNotEmpty()) { "Keyboard layout pack is empty" }
-        root.optInt("layoutCount", result.size).let {
-            require(it == result.size) { "Layout count does not match manifest" }
+
+        if (root.has("layoutCount")) {
+            require(root.optInt("layoutCount") == result.size) { "Layout count does not match manifest" }
+        } else {
+            require(!requirePinnedPack) { "Pinned layout asset is missing layoutCount" }
         }
         return result.toList()
     }
@@ -100,18 +130,24 @@ internal object KeyboardLayoutRepository {
         val alternateField = when (kind) {
             "case_selector" -> "upper"
             "shift_state_selector" -> "shiftedManual"
+            "variation_selector" -> "email"
             "kana_selector" -> "kata"
             "char_width_selector" -> "half"
             else -> null
         }
-        val primary = primaryField?.let { obj.optJSONObject(it)?.let(::parseKey) }
-        val alternate = alternateField?.let { obj.optJSONObject(it)?.let(::parseKey) }
+        val primary = primaryField?.let { field ->
+            obj.optJSONObject(field)?.let(::parseKey)
+                ?: throw IllegalArgumentException("$kind key is missing its $field branch")
+        }
+        val alternate = alternateField?.let { field -> obj.optJSONObject(field)?.let(::parseKey) }
         val points = obj.optJSONArray("codePoints").toIntList()
+        require(points.all(::isUnicodeScalar)) { "Invalid Unicode scalar in key: $obj" }
         val ownLabel = obj.optString("label").takeIf { it.isNotEmpty() }
         val label = primary?.label ?: ownLabel
             ?: points.takeIf { it.isNotEmpty() }?.joinToString("") { String(Character.toChars(it)) }
             ?: throw IllegalArgumentException("Keyboard key has no label for kind $kind")
         val code = if (obj.has("code") && !obj.isNull("code")) obj.getInt("code") else primary?.code
+
         return Key(
             label = label,
             alternateLabel = alternate?.label,
@@ -123,13 +159,12 @@ internal object KeyboardLayoutRepository {
         )
     }
 
-    private fun JSONArray?.toIntList(): List<Int> {
-        if (this == null) return emptyList()
-        return (0 until length()).map { getInt(it) }
-    }
+    private fun isUnicodeScalar(value: Int): Boolean =
+        value in 0..0x10FFFF && value !in 0xD800..0xDFFF
 
-    private fun JSONArray?.toStringList(): List<String> {
-        if (this == null) return emptyList()
-        return (0 until length()).map { getString(it) }
-    }
+    private fun JSONArray?.toIntList(): List<Int> =
+        if (this == null) emptyList() else (0 until length()).map { getInt(it) }
+
+    private fun JSONArray?.toStringList(): List<String> =
+        if (this == null) emptyList() else (0 until length()).map { getString(it) }
 }
