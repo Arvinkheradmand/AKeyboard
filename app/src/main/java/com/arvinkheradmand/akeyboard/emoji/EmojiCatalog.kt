@@ -202,9 +202,46 @@ object EmojiCatalog {
             }
         }
         ranked.sortedBy { it.first }.forEach { all += it.second }
-        if (all.isEmpty()) {
-            categoriesSnapshot.drop(1).forEach { category ->
-                if (category.label.lowercase(Locale.ROOT).contains(normalized)) all.addAll(category.emojis)
+        val categoryAliases = when (locale) {
+            "fa" -> mapOf(
+                "Smileys" to "لبخند خنده صورت چهره احساسات",
+                "People" to "افراد انسان دست بدن خانواده",
+                "Animals" to "حیوانات جانوران طبیعت گیاه",
+                "Food" to "غذا خوراک میوه نوشیدنی",
+                "Travel" to "سفر حمل و نقل مکان ساختمان",
+                "Activities" to "فعالیت ورزش بازی موسیقی جشن",
+                "Objects" to "اشیا ابزار وسایل کتاب فناوری",
+                "Symbols" to "نماد علامت قلب نشانه",
+                "Flags" to "پرچم کشورها پرچم‌ها"
+            )
+            "ar" -> mapOf(
+                "Smileys" to "وجوه ابتسامة ضحك مشاعر",
+                "People" to "أشخاص إنسان يد جسم عائلة",
+                "Animals" to "حيوانات طبيعة نبات",
+                "Food" to "طعام فاكهة مشروبات",
+                "Travel" to "سفر مواصلات أماكن مباني",
+                "Activities" to "أنشطة رياضة ألعاب موسيقى احتفال",
+                "Objects" to "أشياء أدوات كتب تقنية",
+                "Symbols" to "رموز علامات قلب إشارة",
+                "Flags" to "أعلام دول رايات"
+            )
+            else -> mapOf(
+                "Smileys" to "smile face emotion",
+                "People" to "people person hand body family",
+                "Animals" to "animal nature plant",
+                "Food" to "food fruit drink",
+                "Travel" to "travel transport place building",
+                "Activities" to "activity sport game music celebration",
+                "Objects" to "object tool book technology",
+                "Symbols" to "symbol sign heart",
+                "Flags" to "flag country"
+            )
+        }
+        categoriesSnapshot.drop(1).forEach { category ->
+            val aliases = categoryAliases[category.label].orEmpty().lowercase(Locale.ROOT)
+            if (category.label.lowercase(Locale.ROOT).contains(normalized) ||
+                aliases.split(' ').any { it == normalized } || aliases.contains(normalized)) {
+                all.addAll(category.emojis)
             }
         }
         return all.toList()
