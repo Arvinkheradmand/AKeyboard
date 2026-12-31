@@ -9,5 +9,7 @@ sealed class KeyAction {
     object Symbols : KeyAction()
     object Letters : KeyAction()
     object Emoji : KeyAction()
+    data class EmojiCategory(val index: Int) : KeyAction()
+    data class EmojiPage(val delta: Int) : KeyAction()
     object Space : KeyAction()
 }
