@@ -9,7 +9,16 @@ internal object UnicodeText {
 
     fun previousGraphemeLength(before: CharSequence?): Int {
         if (before.isNullOrEmpty()) return 0
-        val codePoints = before.toString().codePoints().toArray()
+        // Avoid String.codePoints(): it is not available on Android API 21-23.
+        val source = before.toString()
+        val collected = ArrayList<Int>(source.length)
+        var offset = 0
+        while (offset < source.length) {
+            val codePoint = Character.codePointAt(source, offset)
+            collected.add(codePoint)
+            offset += Character.charCount(codePoint)
+        }
+        val codePoints = collected.toIntArray()
         if (codePoints.isEmpty()) return 0
 
         var start = codePoints.lastIndex
