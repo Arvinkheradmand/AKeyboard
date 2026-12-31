@@ -480,9 +480,20 @@ class MainActivity : Activity() {
     }
 
     private fun isKeyboardEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_INPUT_METHODS) ?: return false
-        val component = "$packageName/.keyboard.AKeyboardService"
-        return enabled.split(':').any { it.equals(component, ignoreCase = true) }
+        // Android 14+ restricts direct reads of Settings.Secure.ENABLED_INPUT_METHODS
+        // for apps targeting API 34+. Use the public InputMethodManager API instead.
+        val expectedId = android.content.ComponentName(
+            this,
+            com.arvinkheradmand.akeyboard.keyboard.AKeyboardService::class.java
+        ).flattenToString()
+        return try {
+            val manager = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            manager.enabledInputMethodList.any { info ->
+                info.id.equals(expectedId, ignoreCase = true)
+            }
+        } catch (_: RuntimeException) {
+            false
+        }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
