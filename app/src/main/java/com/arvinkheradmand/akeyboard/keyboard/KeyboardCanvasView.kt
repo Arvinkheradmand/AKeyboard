@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -48,6 +50,20 @@ class KeyboardCanvasView(
     private var dictationActive = false
     private var themePreference = KeyboardPreferences.keyboardTheme(context)
     private var fontScaleFactor = KeyboardPreferences.fontScale(context)
+    private val repeatHandler = Handler(Looper.getMainLooper())
+    private var repeatDelete = false
+    private val repeatDeleteTask = object : Runnable {
+        override fun run() {
+            if (!repeatDelete) return
+            onAction(KeyAction.Delete)
+            repeatHandler.postDelayed(this, 55L)
+        }
+    }
+    private val swipeTrace = StringBuilder()
+    private var swipeMoved = false
+    private var lastSwipeKey: Key? = null
+    private var cursorDragging = false
+    private var lastCursorX = 0f
 
     init {
         isFocusable = true

@@ -352,7 +352,7 @@ class MainActivity : Activity() {
         }
         val search = EditText(this).apply {
             hint = getString(R.string.language_search_hint)
-            singleLine = true
+            setSingleLine(true)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         }
         val scroll = ScrollView(this).apply { isFillViewport = true }

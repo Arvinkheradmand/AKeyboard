@@ -418,7 +418,7 @@ class AKeyboardService : InputMethodService() {
         }
         val search = EditText(this).apply {
             hint = getString(com.arvinkheradmand.akeyboard.R.string.clipboard_search)
-            singleLine = true
+            setSingleLine(true)
             setTextSize(15f)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
