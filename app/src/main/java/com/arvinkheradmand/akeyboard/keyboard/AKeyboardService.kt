@@ -39,6 +39,9 @@ class AKeyboardService : InputMethodService() {
             is KeyAction.Text -> {
                 val value = if (shifted && languages[languageIndex] == "en") action.value.uppercase() else action.value
                 connection.commitText(value, 1)
+                if (emoji && (action.value.any { Character.isSurrogate(it) } || action.value.contains('\uFE0F'))) {
+                    KeyboardPreferences.recordEmoji(this, action.value)
+                }
                 if (shifted) shifted = false
             }
             KeyAction.Space -> connection.commitText(" ", 1)
@@ -71,6 +74,8 @@ class AKeyboardService : InputMethodService() {
                 emoji = !emoji
                 if (emoji) symbols = false
             }
+            is KeyAction.EmojiCategory -> keyboardView?.setEmojiCategory(action.index)
+            is KeyAction.EmojiPage -> keyboardView?.moveEmojiPage(action.delta)
         }
         keyboardView?.setState(languages[languageIndex], symbols, emoji, shifted)
     }
