@@ -139,7 +139,13 @@ internal object KeyboardLayoutRepository {
             obj.optJSONObject(field)?.let(::parseKey)
                 ?: throw IllegalArgumentException("$kind key is missing its $field branch")
         }
-        val alternate = alternateField?.let { field -> obj.optJSONObject(field)?.let(::parseKey) }
+        val alternate = alternateField?.let { field ->
+            val branch = obj.optJSONObject(field)
+            if (kind == "case_selector" && branch == null) {
+                throw IllegalArgumentException("$kind key is missing its $field branch")
+            }
+            branch?.let(::parseKey)
+        }
         val points = obj.optJSONArray("codePoints").toIntList()
         require(points.all(::isUnicodeScalar)) { "Invalid Unicode scalar in key: $obj" }
         val ownLabel = obj.optString("label").takeIf { it.isNotEmpty() }

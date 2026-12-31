@@ -48,7 +48,12 @@ val importKeyboardLayouts by tasks.registering(Exec::class) {
 val downloadVazirmatnFonts by tasks.registering {
     val fontNames = listOf("Vazirmatn-Regular.ttf", "Vazirmatn-Medium.ttf", "Vazirmatn-Bold.ttf")
     val licenseFile = file("src/main/assets/fonts/Vazirmatn-OFL.txt")
-    outputs.files(fontNames.map { file("src/main/assets/fonts/$it") } + licenseFile)
+    val fontOutputs = fontNames.map { file("src/main/assets/fonts/$it") }
+    outputs.files(fontOutputs + licenseFile)
+    outputs.upToDateWhen {
+        fontOutputs.all { it.isFile && it.length() > 1024L } &&
+            licenseFile.isFile && licenseFile.length() > 1000L
+    }
 
     doLast {
         val revision = "082fd58575a641950b7e466a45cca5922e9e1e6a"

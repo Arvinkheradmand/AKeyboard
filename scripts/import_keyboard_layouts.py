@@ -59,8 +59,10 @@ def validate_key(key, location: str) -> None:
     }
     if kind in selector_fields:
         fields = selector_fields[kind]
-        if not isinstance(key.get(fields[0]), dict):
-            raise ValueError(f"{location}: {kind} has no {fields[0]} key")
+        required = fields if kind == "case_selector" else fields[:1]
+        for field in required:
+            if not isinstance(key.get(field), dict):
+                raise ValueError(f"{location}: {kind} has no {field} key")
         for field in fields:
             branch = key.get(field)
             if branch is not None:
