@@ -97,4 +97,8 @@
     <string name="clipboard_delete_confirm">این مورد کلیپ‌بورد حذف شود؟</string>
     <string name="clipboard_delete">حذف</string>
     <string name="clipboard_clear_confirm">تمام تاریخچهٔ کلیپ‌بورد پاک شود؟</string>
+    <string name="model_name_language_detection">تشخیص خودکار زبان گفتار</string>
+    <string name="model_name_voice_activity">تشخیص فعالیت صوتی</string>
+    <string name="model_pack_identifier">شناسهٔ بسته: %1$s</string>
+    <string name="model_download_failed_detail">دریافت ناموفق بود: %1$s</string>
 </resources>

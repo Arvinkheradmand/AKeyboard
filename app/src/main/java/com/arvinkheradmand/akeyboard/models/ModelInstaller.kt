@@ -104,10 +104,12 @@ class ModelInstaller {
             if (control.cancelled.get()) throw DownloadCancelledException()
             if (control.paused.get()) throw DownloadPausedException()
             val connection = (URL(model.downloadUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 30_000
+                connectTimeout = 30_000
+                readTimeout = 60_000
                 requestMethod = "GET"
                 instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "AKeyboard-Android/1.0")
+                setRequestProperty("Accept", "application/octet-stream")
                 setRequestProperty("Accept-Encoding", "identity")
                 if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
             }
@@ -120,8 +122,12 @@ class ModelInstaller {
                     continue
                 }
                 val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
-                if (response != HttpURLConnection.HTTP_OK && !append)
-                    throw IllegalStateException("Model server returned HTTP $response")
+                if (response != HttpURLConnection.HTTP_OK && !append) {
+                    val detail = try {
+                        (connection.errorStream ?: connection.inputStream).bufferedReader().use { it.readText().take(240) }
+                    } catch (_: Exception) { connection.responseMessage.orEmpty() }
+                    throw IllegalStateException("Model server returned HTTP $response: $detail")
+                }
                 if (append) {
                     val range = connection.getHeaderField("Content-Range").orEmpty()
                     if (!range.startsWith("bytes $offset-")) {

@@ -153,8 +153,10 @@ class KeyboardCanvasView(
         val landscape = resources.configuration.orientation == 2
         // The reference uses four compact typing rows and a taller prediction strip.
         // Keep the landscape profile shorter so the IME does not consume the whole screen.
-        val wanted = (if (landscape) 218f else 280f) * density
-        setMeasuredDimension(width, resolveSize(wanted.toInt(), heightMeasureSpec))
+        val screenHeight = resources.displayMetrics.heightPixels.toFloat()
+        val preferred = if (landscape) 208f * density else 268f * density
+        val safeCap = (screenHeight * if (landscape) 0.42f else 0.38f).coerceAtLeast(220f * density)
+        setMeasuredDimension(width, resolveSize(min(preferred, safeCap).toInt(), heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -171,7 +173,7 @@ class KeyboardCanvasView(
         }
         val save = canvas.save()
         canvas.clipPath(panel)
-        canvas.drawColor(if (dark) 0xFF202020.toInt() else 0xFFE2E3E8.toInt())
+        canvas.drawColor(if (dark) 0xFF252529.toInt() else 0xFFD1D5DC.toInt())
         keys.forEach { drawKey(canvas, it) }
         paint.clearShadowLayer()
         paint.style = Paint.Style.STROKE
@@ -213,13 +215,17 @@ class KeyboardCanvasView(
         // The reference keeps all keycaps on one material level; special keys are
         // distinguished by their glyphs and widths rather than a second gray fill.
         val fill = when {
-            isPressed -> if (dark) 0xFF555555.toInt() else 0xFFE9EAF0.toInt()
-            else -> if (dark) 0xFF444444.toInt() else 0xFFFFFFFF.toInt()
+            isPressed -> if (dark) 0xFF626267.toInt() else 0xFFE4E7ED.toInt()
+            else -> if (dark) 0xFF3A3A3C.toInt() else 0xFFFFFFFF.toInt()
         }
         paint.clearShadowLayer()
         paint.color = fill
         paint.style = Paint.Style.FILL
-        if (!suggestionCell) canvas.drawRoundRect(rect, 9f * density, 9f * density, paint)
+        if (!suggestionCell) {
+            if (!dark) paint.setShadowLayer(1.2f * density, 0f, 1.2f * density, 0x26000000)
+            canvas.drawRoundRect(rect, 7f * density, 7f * density, paint)
+            paint.clearShadowLayer()
+        }
         paint.clearShadowLayer()
         if (suggestionCell) {
             paint.color = if (dark) 0xFFBFC0C5.toInt() else 0xFF55565B.toInt()
@@ -353,18 +359,18 @@ class KeyboardCanvasView(
         if (width <= 0 || height <= 0) return
         val gap = 6f * density
         val side = 6.5f * density
-        val verticalPadding = 5f * density
+        val verticalPadding = 7f * density
         val rows = buildRows()
         if (rows.isEmpty()) return
         val landscape = resources.configuration.orientation == 2
-        val rowGap = (if (landscape) 7.5f else 11f) * density
+        val rowGap = (if (landscape) 5f else 6f) * density
         val suggestionStrip = !emoji && !symbols &&
             rows.first().all { it.action is KeyAction.Suggestion || it.action == KeyAction.Clipboard }
         // Match the reference's 51dp prediction band while scaling down on short
         // landscape windows; remaining height is shared evenly by the typing rows.
         val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
         val availableHeight = (height - verticalPadding * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
-        val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.23f) else 0f
+        val suggestionHeight = if (suggestionStrip) min(35f * density, availableHeight * 0.16f) else 0f
         val normalRowHeight = ((availableHeight - suggestionHeight) /
             normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f)
         val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
@@ -508,17 +514,10 @@ class KeyboardCanvasView(
         if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
         bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
         val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
-        val suggestionRow = if (visibleSuggestions.isEmpty() && clipboardEnabled) {
-            listOf(
-                Key("", KeyAction.Suggestion(""), 1f),
-                Key("", KeyAction.Suggestion(""), 1f),
-                Key("", KeyAction.Suggestion(""), 1f),
-                Key("📋", KeyAction.Clipboard, 0.72f, false)
-            )
-        } else {
+        val suggestionRow = if (visibleSuggestions.isNotEmpty()) {
             visibleSuggestions.map { value -> Key(value, KeyAction.Suggestion(value), 1f, false) } +
                 (if (clipboardEnabled) listOf(Key("📋", KeyAction.Clipboard, 0.72f, false)) else emptyList())
-        }
+        } else emptyList()
         return (if (suggestionRow.isNotEmpty()) listOf(suggestionRow) else emptyList()) + listOf(
             first, second, if (rtl) third.reversed() else third,
             if (rtl) bottom.reversed() else bottom

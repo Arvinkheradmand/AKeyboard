@@ -97,4 +97,8 @@
     <string name="clipboard_delete_confirm">Delete this clipboard item?</string>
     <string name="clipboard_delete">Delete</string>
     <string name="clipboard_clear_confirm">Clear all clipboard history?</string>
+    <string name="model_name_language_detection">Automatic language detection</string>
+    <string name="model_name_voice_activity">Voice activity detection</string>
+    <string name="model_pack_identifier">Model pack: %1$s</string>
+    <string name="model_download_failed_detail">Download failed: %1$s</string>
 </resources>

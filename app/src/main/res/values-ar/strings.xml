@@ -97,4 +97,8 @@
     <string name="clipboard_delete_confirm">هل تريد حذف عنصر الحافظة هذا؟</string>
     <string name="clipboard_delete">حذف</string>
     <string name="clipboard_clear_confirm">هل تريد مسح سجل الحافظة بالكامل؟</string>
+    <string name="model_name_language_detection">اكتشاف لغة الكلام تلقائياً</string>
+    <string name="model_name_voice_activity">اكتشاف النشاط الصوتي</string>
+    <string name="model_pack_identifier">معرّف الحزمة: %1$s</string>
+    <string name="model_download_failed_detail">فشل التنزيل: %1$s</string>
 </resources>

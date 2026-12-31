@@ -412,10 +412,19 @@ class MainActivity : Activity() {
                     }
                 }
                 val title = TextView(this).apply {
-                    text = profile.icon + "  " + profile.nativeName + "\n" + profile.layoutId
+                    val uiLocale = if (android.os.Build.VERSION.SDK_INT >= 24)
+                        resources.configuration.locales[0] else @Suppress("DEPRECATION") resources.configuration.locale
+                    val languageName = java.util.Locale.forLanguageTag(profile.languageTag)
+                        .getDisplayLanguage(uiLocale).replaceFirstChar { it.uppercase(uiLocale) }
+                    text = profile.icon + "  " + languageName + "  ·  " + profile.nativeName
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER_VERTICAL
                     setTextColor(Color.rgb(39, 47, 60))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setPadding(dp(4), dp(5), dp(4), dp(5))
+                    typeface = com.arvinkheradmand.akeyboard.keyboard.KeyboardFontResolver
+                        .forLanguage(this@MainActivity, profile.languageTag, Typeface.NORMAL)
+                    setPadding(dp(8), dp(5), dp(8), dp(5))
                 }
                 val use = Button(this).apply {
                     text = if (KeyboardPreferences.language(this@MainActivity) == profile.id)
@@ -434,10 +443,8 @@ class MainActivity : Activity() {
                     }
                 }
                 row.addView(enabled, LinearLayout.LayoutParams(dp(42), dp(48)))
-                row.addView(title, LinearLayout.LayoutParams(0, dp(58), 1f))
-                row.addView(use, LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)
-                ))
+                row.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(use, LinearLayout.LayoutParams(0, dp(44), 0.72f))
                 rows.addView(row)
                 rows.addView(View(this).apply { setBackgroundColor(0xFFE9ECF1.toInt()) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
@@ -461,13 +468,29 @@ class MainActivity : Activity() {
             setPadding(0, dp(9), 0, dp(9))
         }
         val title = TextView(this).apply {
-            text = model.id.uppercase()
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            val uiLocale = if (android.os.Build.VERSION.SDK_INT >= 24)
+                resources.configuration.locales[0] else @Suppress("DEPRECATION") resources.configuration.locale
+            text = if (model.shared) {
+                when (model.id) {
+                    "tinylid" -> getString(R.string.model_name_language_detection)
+                    "vad" -> getString(R.string.model_name_voice_activity)
+                    else -> model.id
+                }
+            } else model.languageCodes.joinToString("، ") { code ->
+                java.util.Locale.forLanguageTag(code).getDisplayLanguage(uiLocale)
+                    .replaceFirstChar { it.uppercase(uiLocale) }
+            }
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(37, 44, 56))
         }
         val detail = TextView(this).apply {
-            text = model.languageCodes.joinToString(" · ")
+            text = getString(R.string.model_pack_identifier, model.id) + " · " +
+                model.languageCodes.joinToString(", ") { it.uppercase(java.util.Locale.ROOT) }
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(Color.rgb(105, 112, 124))
         }
@@ -592,7 +615,10 @@ class MainActivity : Activity() {
                     cancelButtons[model.id]?.visibility = View.GONE
                     modelProgress[model.id]?.visibility = View.GONE
                     refreshModelRow(model)
-                    modelStatus[model.id]?.text = getString(R.string.model_download_failed)
+                    val reason = error.message?.take(180).orEmpty()
+                    modelStatus[model.id]?.text = if (reason.isBlank())
+                        getString(R.string.model_download_failed)
+                    else getString(R.string.model_download_failed_detail, reason)
                     refreshStorageStatus()
                 }
             }
