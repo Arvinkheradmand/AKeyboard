@@ -189,6 +189,10 @@ class AKeyboardService : InputMethodService() {
 
     private fun toggleDictation() {
         if (sensitiveField) return
+        if (android.os.Build.SUPPORTED_ABIS.firstOrNull() == "armeabi-v7a" && !hasArmv7Neon()) {
+            Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_engine_unavailable), Toast.LENGTH_LONG).show()
+            return
+        }
         if (dictationActive) {
             discardDictationResult = false
             speechController?.stop()
@@ -234,6 +238,17 @@ class AKeyboardService : InputMethodService() {
             dictationActive = false
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_engine_unavailable), Toast.LENGTH_LONG).show()
         }
+    }
+
+    private fun hasArmv7Neon(): Boolean = try {
+        File("/proc/cpuinfo").useLines { lines ->
+            lines.any { line ->
+                line.substringBefore(':').trim().equals("Features", ignoreCase = true) &&
+                    line.substringAfter(':').split(Regex("\\s+")).any { it.equals("neon", ignoreCase = true) }
+            }
+        }
+    } catch (_: Exception) {
+        false
     }
 
     private fun deletePreviousGrapheme() {

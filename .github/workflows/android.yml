@@ -31,7 +31,9 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
       - name: Configure Android NDK
-        run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Download and verify Noto Color Emoji
         run: |
           mkdir -p app/src/main/assets/fonts
@@ -47,6 +49,8 @@ jobs:
           cargo install cargo-ndk --locked
       - name: Build native TinyASR libraries
         working-directory: native
+        env:
+          CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS: "-D warnings -C target-feature=+neon"
         run: cargo ndk --platform 21 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
       - uses: gradle/actions/setup-gradle@v4
         with:
