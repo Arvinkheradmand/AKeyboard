@@ -2,6 +2,7 @@ package com.arvinkheradmand.akeyboard.keyboard
 
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Build
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -67,6 +68,11 @@ internal object KeyboardFontResolver {
 
     private fun load(context: Context, family: String, style: Int): Typeface {
         if (family == "system") return Typeface.create("sans-serif", style)
+        // Variable-font support arrived in Android 8.0. API 21–25 use the
+        // platform Noto fallback chain instead of risking an unreadable TTF.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && family != "Vazirmatn") {
+            return Typeface.create("sans-serif", style)
+        }
 
         val file = when (family) {
             "Vazirmatn" -> when (style) {
