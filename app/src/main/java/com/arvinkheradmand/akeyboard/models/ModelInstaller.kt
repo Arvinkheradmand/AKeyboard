@@ -2,7 +2,6 @@ package com.arvinkheradmand.akeyboard.models
 
 import android.system.Os
 import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -14,8 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPInputStream
 
 data class ModelDownloadProgress(val downloadedBytes: Long, val totalBytes: Long) {
-    val percent: Int
-        get() = ((downloadedBytes.coerceAtMost(totalBytes) * 100L) / totalBytes).toInt()
+    val percent: Int get() = if (totalBytes <= 0L) 0 else
+        ((downloadedBytes.coerceAtMost(totalBytes) * 100L) / totalBytes).toInt()
 }
 
 class DownloadControl {
@@ -25,57 +24,40 @@ class DownloadControl {
     fun resume() { paused.set(false) }
     fun cancel() { cancelled.set(true); paused.set(false) }
 }
-
 class DownloadPausedException : Exception("Download paused")
 class DownloadCancelledException : Exception("Download cancelled")
 
-/**
- * Resumable HTTPS downloader with exact-size and SHA-256 verification.
- * The compressed archive is verified before decompression; the final file is atomically renamed
- * within the destination directory. Run this method on a worker thread.
- */
 class ModelInstaller {
-    fun downloadAndInstall(
-        model: ModelPackage,
-        directory: File,
-        control: DownloadControl,
-        onProgress: (ModelDownloadProgress) -> Unit
-    ): File {
+    fun downloadAndInstall(model: ModelPackage, directory: File, control: DownloadControl,
+        onProgress: (ModelDownloadProgress) -> Unit): File {
         require(directory.exists() || directory.mkdirs()) { "Cannot create model directory" }
         require(directory.isDirectory)
         val partial = File(directory, "${model.fileName}.part")
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
-
         try {
             download(model, partial, control, onProgress)
-            if (partial.length() != model.expectedSizeBytes) {
+            if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                 throw IllegalStateException("Downloaded size does not match the manifest")
-            }
-            val actualHash = sha256(partial)
-            if (!actualHash.equals(model.sha256, ignoreCase = true)) {
+            if (!sha256(partial).equals(model.sha256, ignoreCase = true)) {
                 partial.delete()
                 throw SecurityException("Model SHA-256 verification failed")
             }
-
             GZIPInputStream(BufferedInputStream(FileInputStream(partial))).use { input ->
-                FileOutputStream(temporary).use { fileOutput ->
-                    BufferedOutputStream(fileOutput).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            if (control.cancelled.get()) throw DownloadCancelledException()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                        }
-                        output.flush()
-                        fileOutput.fd.sync()
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        if (control.cancelled.get()) throw DownloadCancelledException()
+                        if (control.paused.get()) throw DownloadPausedException()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
                     }
+                    output.fd.sync()
                 }
             }
-            if (!temporary.isFile || temporary.length() == 0L) {
+            if (!temporary.isFile || temporary.length() == 0L)
                 throw IllegalStateException("Decompressed model is empty")
-            }
             Os.rename(temporary.absolutePath, installed.absolutePath)
             partial.delete()
             return installed
@@ -86,22 +68,14 @@ class ModelInstaller {
         }
     }
 
-    private fun download(
-        model: ModelPackage,
-        partial: File,
-        control: DownloadControl,
-        onProgress: (ModelDownloadProgress) -> Unit
-    ) {
+    private fun download(model: ModelPackage, partial: File, control: DownloadControl,
+        onProgress: (ModelDownloadProgress) -> Unit) {
         var offset = if (partial.exists()) partial.length() else 0L
-        if (offset > model.expectedSizeBytes) {
-            partial.delete()
-            offset = 0L
+        val expected = model.expectedSizeBytes ?: -1L
+        if (expected > 0L && offset > expected) { partial.delete(); offset = 0L }
+        if (expected > 0L && offset == expected) {
+            onProgress(ModelDownloadProgress(offset, expected)); return
         }
-        if (offset == model.expectedSizeBytes) {
-            onProgress(ModelDownloadProgress(offset, model.expectedSizeBytes))
-            return
-        }
-
         val connection = (URL(model.downloadUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 30_000
@@ -112,34 +86,33 @@ class ModelInstaller {
         try {
             val response = connection.responseCode
             val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
-            if (response != HttpURLConnection.HTTP_OK && !append) {
+            if (response != HttpURLConnection.HTTP_OK && !append)
                 throw IllegalStateException("Model server returned HTTP $response")
-            }
             if (!append) offset = 0L
-
+            val responseLength = connection.contentLengthLong
+            val total = if (expected > 0L) expected else
+                if (responseLength > 0L) offset + responseLength else -1L
             connection.inputStream.use { input ->
                 FileOutputStream(partial, append).use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var downloaded = offset
+                    onProgress(ModelDownloadProgress(downloaded, total))
                     while (true) {
                         if (control.cancelled.get()) throw DownloadCancelledException()
                         if (control.paused.get()) throw DownloadPausedException()
                         val count = input.read(buffer)
                         if (count < 0) break
                         downloaded += count
-                        if (downloaded > model.expectedSizeBytes) {
+                        if (expected > 0L && downloaded > expected)
                             throw IllegalStateException("Server sent more bytes than declared")
-                        }
                         output.write(buffer, 0, count)
-                        onProgress(ModelDownloadProgress(downloaded, model.expectedSizeBytes))
+                        onProgress(ModelDownloadProgress(downloaded, total))
                     }
                     output.flush()
                     output.fd.sync()
                 }
             }
-        } finally {
-            connection.disconnect()
-        }
+        } finally { connection.disconnect() }
     }
 
     private fun sha256(file: File): String {
