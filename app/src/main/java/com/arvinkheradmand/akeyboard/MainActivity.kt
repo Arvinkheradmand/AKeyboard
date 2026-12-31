@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildScreen()
+        applyAppTypeface(root)
     }
 
     override fun onResume() {
@@ -71,6 +72,24 @@ class MainActivity : Activity() {
         controls.values.forEach { it.cancel() }
         downloads.shutdownNow()
         super.onDestroy()
+    }
+
+
+    private fun applyAppTypeface(view: View) {
+        val localeCode = if (android.os.Build.VERSION.SDK_INT >= 24) {
+            resources.configuration.locales[0].language
+        } else {
+            @Suppress("DEPRECATION")
+            resources.configuration.locale.language
+        }
+        if (view is TextView) {
+            val style = view.typeface?.style ?: Typeface.NORMAL
+            view.typeface = com.arvinkheradmand.akeyboard.keyboard.KeyboardFontResolver
+                .forLanguage(this, localeCode, style)
+        }
+        if (view is android.view.ViewGroup) {
+            for (index in 0 until view.childCount) applyAppTypeface(view.getChildAt(index))
+        }
     }
 
     private fun buildScreen() {

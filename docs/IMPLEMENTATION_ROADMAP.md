@@ -18,7 +18,8 @@ This roadmap separates language coverage from speech-recognition coverage. The 7
 
 ## Phase 3 — Typography and responsive rendering
 
-- Use Vazirmatn for Persian and appropriate Arabic-script shaping/fallback; use script-appropriate Noto families for other scripts.
+- Initial implementation: bundle pinned Vazirmatn Regular/Medium/Bold for Persian and Arabic-script labels and app UI.
+- Remaining: add and test script-appropriate Noto families for all supported scripts; current non-Arabic scripts still rely on Android system fallback.
 - Measure key labels by glyph bounds, not UTF-16 length. Preserve grapheme clusters and combining sequences.
 - Adapt key sizes, spacing, rows, and toolbar density to width, height, orientation, insets, font scale, and tablet/one-handed/split modes.
 - Verify small phones, tall phones, foldables, tablets, landscape, and accessibility font scaling.

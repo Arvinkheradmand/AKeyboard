@@ -150,7 +150,8 @@ class KeyboardCanvasView(
         paint.clearShadowLayer()
         paint.color = if (key.special && !dark) 0xFF20242B.toInt() else if (dark) 0xFFF5F5F5.toInt() else 0xFF202124.toInt()
         paint.textAlign = Paint.Align.CENTER
-        paint.typeface = if (isEmojiLabel(key.label) && emojiTypeface != null) emojiTypeface else Typeface.create("sans-serif", Typeface.NORMAL)
+        paint.typeface = if (isEmojiLabel(key.label) && emojiTypeface != null) emojiTypeface
+        else KeyboardFontResolver.forLanguage(context, language, Typeface.NORMAL)
         paint.textSize = min(if (isEmojiLabel(key.label)) 23f * density else 17f * density, rect.height() * 0.43f)
         val baseline = rect.centerY() - (paint.ascent() + paint.descent()) / 2f
         canvas.drawText(key.label, rect.centerX(), baseline, paint)

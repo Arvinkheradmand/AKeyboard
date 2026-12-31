@@ -6,6 +6,7 @@ A responsive Android keyboard with original UI drawing inspired by the visual la
 
 - Kotlin Android Input Method Service with custom Canvas rendering.
 - English, Persian, and Arabic keyboard layouts.
+- Vazirmatn typography for Persian and Arabic-script UI/key labels; other scripts currently use Android system fallback pending the multilingual font phase.
 - RTL layout ordering for Persian and Arabic, localized digits and punctuation, symbol mode, shift, editor actions, and grapheme-aware deletion.
 - System light/dark keyboard appearance and optional haptic feedback.
 - Emoji categories, recent emoji history, local multilingual search (English, Persian, Arabic), and long-press skin-tone selection.

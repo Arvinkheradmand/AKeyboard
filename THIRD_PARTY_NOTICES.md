@@ -40,3 +40,12 @@ No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted 
 - License: Apache License 2.0 (the upstream extension manifest declares `apache-2.0`).
 - Layout definitions are imported as data only; AKeyboard's renderer and interaction code are independently implemented.
 - Upstream copyright and license terms are preserved in the source repository and must accompany redistributed source/binaries.
+
+
+## Vazirmatn font
+
+- Upstream: https://github.com/rastikerdar/vazirmatn
+- Pinned source revision: `082fd58575a641950b7e466a45cca5922e9e1e6a`
+- Files: Regular, Medium, and Bold TTF variants.
+- License: SIL Open Font License 1.1; the exact upstream `OFL.txt` is packaged beside the font files.
+- Used for Persian and Arabic-script keyboard labels and app UI. Other scripts currently use Android's system font fallback pending their dedicated font and shaping verification.
