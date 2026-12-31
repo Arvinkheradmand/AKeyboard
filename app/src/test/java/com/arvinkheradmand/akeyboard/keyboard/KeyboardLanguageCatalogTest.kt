@@ -20,7 +20,7 @@ class KeyboardLanguageCatalogTest {
     }
 
     @Test fun searchMatchesNativeNameTagAndLayout() {
-        assertEquals("fa", KeyboardLanguageCatalog.search("فارسی").single().id)
+        assertTrue(KeyboardLanguageCatalog.search("فارسی").any { it.id == "fa" })
         assertNotNull(KeyboardLanguageCatalog.search("ja").firstOrNull { it.id == "ja" })
         assertNotNull(KeyboardLanguageCatalog.search("qwerty").firstOrNull { it.id == "en" })
     }

@@ -182,10 +182,26 @@ internal object TypingEngine {
         val target = normalize(trace)
         return wordLists[lang].orEmpty().asSequence()
             .filter { it.length in (trace.length - 3).coerceAtLeast(2)..(trace.length + 3) }
-            .map { word -> word to optimalStringAlignmentDistance(normalize(word), target) }
-            .filter { (_, distance) -> distance <= maxOf(2, trace.length / 3) }
-            .minByOrNull { (word, distance) -> distance * 10 + abs(word.length - trace.length) }
+            .map { word ->
+                val candidate = normalize(word)
+                val distance = optimalStringAlignmentDistance(candidate, target)
+                val preservesGestureOrder = isSubsequence(target, candidate)
+                val score = distance * 10 +
+                    if (preservesGestureOrder) candidate.length - target.length else 100 + abs(candidate.length - target.length)
+                Triple(word, distance, score)
+            }
+            .filter { (_, distance, _) -> distance <= maxOf(2, trace.length / 3) }
+            .minByOrNull { it.third }
             ?.first
+    }
+
+    /** Prefer words that preserve the order of every sampled swipe key. */
+    private fun isSubsequence(trace: String, candidate: String): Boolean {
+        var index = 0
+        for (char in candidate) {
+            if (index < trace.length && trace[index] == char) index++
+        }
+        return index == trace.length
     }
 
     private data class Candidate(val word: String, val score: Int, val distance: Int, val startsWith: Boolean)
