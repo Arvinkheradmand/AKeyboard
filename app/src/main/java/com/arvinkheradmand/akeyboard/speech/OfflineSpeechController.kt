@@ -58,8 +58,8 @@ class OfflineSpeechController(
                 val languageCodes = TinyAsrNative.nativeListLanguages(nativeHandle)
                     .orEmpty()
                     .split(',')
-                    .map(String::trim)
-                    .filter(String::isNotEmpty)
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
                 if (languageCodes.isEmpty()) throw IllegalStateException("The installed ASR pack exposes no language codes")
                 if (lidFile != null) {
                     if (!lidFile.isFile ||
