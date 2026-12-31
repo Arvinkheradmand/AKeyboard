@@ -3,6 +3,9 @@ name: Android validation
 # Manual only. Implementation commits must never start CI or builds.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/android-keyboard-foundation
 
 permissions:
   contents: read
