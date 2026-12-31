@@ -161,13 +161,11 @@ class OfflineSpeechController(
 
             while (!stopRequested.get()) {
                 val count = record.read(shorts, 0, shorts.size)
-                if (count <= 0) {
+                if (count < 0) {
                     if (stopRequested.get()) break
-                    if (count == AudioRecord.ERROR_INVALID_OPERATION || count == AudioRecord.ERROR_BAD_VALUE) {
-                        throw IllegalStateException("Microphone read failed: $count")
-                    }
-                    continue
+                    throw IllegalStateException("Microphone read failed: $count")
                 }
+                if (count == 0) continue
                 val chunk = FloatArray(count) { index -> shorts[index] / 32768.0f }
 
                 if (selectedLanguage == null) {
@@ -204,6 +202,8 @@ class OfflineSpeechController(
             if (sessionStarted) {
                 val finalText = TinyAsrNative.nativeFinishSession(nativeHandle).orEmpty()
                 post { listener.onFinal(finalText) }
+            } else if (languageCode == null && stopRequested.get() && preRollSize < preRoll.size) {
+                post { listener.onError("Automatic language detection needs a little more speech") }
             }
         } catch (error: Exception) {
             post { listener.onError(error.message ?: "Offline speech recognition failed") }
