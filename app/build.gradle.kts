@@ -1,3 +1,6 @@
+import java.io.IOException
+import java.net.URL
+
 plugins {
     id("com.android.application")
 }
@@ -77,7 +80,7 @@ val downloadVazirmatnFonts by tasks.registering {
             var failure: Exception? = null
             repeat(4) { attempt ->
                 try {
-                    val connection = java.net.URL(url).openConnection().apply {
+                    val connection = URL(url).openConnection().apply {
                         connectTimeout = 15_000
                         readTimeout = 45_000
                         setRequestProperty("User-Agent", "AKeyboard-asset-provisioner/1.0")
@@ -89,10 +92,10 @@ val downloadVazirmatnFonts by tasks.registering {
                         "Downloaded asset failed validation: " + destination.name
                     }
                     if (destination.exists() && !destination.delete()) {
-                        throw java.io.IOException("Cannot replace " + destination.absolutePath)
+                        throw IOException("Cannot replace " + destination.absolutePath)
                     }
                     if (!temporary.renameTo(destination)) {
-                        throw java.io.IOException("Cannot install " + destination.absolutePath)
+                        throw IOException("Cannot install " + destination.absolutePath)
                     }
                     return
                 } catch (error: Exception) {
@@ -155,7 +158,7 @@ val downloadScriptFonts by tasks.registering {
             var failure: Exception? = null
             repeat(4) { attempt ->
                 try {
-                    val connection = java.net.URL(url).openConnection().apply {
+                    val connection = URL(url).openConnection().apply {
                         connectTimeout = 20_000
                         readTimeout = 90_000
                         setRequestProperty("User-Agent", "AKeyboard-font-provisioner/1.0")
@@ -167,10 +170,10 @@ val downloadScriptFonts by tasks.registering {
                         "Invalid downloaded font asset: " + target.name
                     }
                     if (target.exists() && !target.delete()) {
-                        throw java.io.IOException("Cannot replace " + target.absolutePath)
+                        throw IOException("Cannot replace " + target.absolutePath)
                     }
                     if (!temporary.renameTo(target)) {
-                        throw java.io.IOException("Cannot install " + target.absolutePath)
+                        throw IOException("Cannot install " + target.absolutePath)
                     }
                     return
                 } catch (error: Exception) {
@@ -212,7 +215,7 @@ val downloadEmojiAnnotations by tasks.registering {
             var failure: Exception? = null
             repeat(4) { attempt ->
                 try {
-                    val connection = java.net.URL(url).openConnection().apply {
+                    val connection = URL(url).openConnection().apply {
                         connectTimeout = 20_000
                         readTimeout = 90_000
                         setRequestProperty("User-Agent", "AKeyboard-CLDR-provisioner/1.0")
@@ -229,8 +232,8 @@ val downloadEmojiAnnotations by tasks.registering {
                             "Invalid CLDR license file: " + target.name
                         }
                     }
-                    if (target.exists() && !target.delete()) throw java.io.IOException("Cannot replace " + target.name)
-                    if (!temporary.renameTo(target)) throw java.io.IOException("Cannot install " + target.name)
+                    if (target.exists() && !target.delete()) throw IOException("Cannot replace " + target.name)
+                    if (!temporary.renameTo(target)) throw IOException("Cannot install " + target.name)
                     return
                 } catch (error: Exception) {
                     failure = error
