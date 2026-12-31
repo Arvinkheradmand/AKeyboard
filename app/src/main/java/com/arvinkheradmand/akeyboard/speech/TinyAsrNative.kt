@@ -15,6 +15,7 @@ class TinyAsrNative {
         @JvmStatic external fun nativeLoadLanguageIdentifier(handle: Long, lidPath: String, vadPath: String): Long
         @JvmStatic external fun nativeDetectLanguage(handle: Long, audio: FloatArray, candidates: String): String?
         @JvmStatic external fun nativeUnloadLanguageIdentifier(handle: Long)
+        @JvmStatic external fun nativeListLanguages(handle: Long): String?
         @JvmStatic external fun nativeStartSession(handle: Long, language: String): Long
         @JvmStatic external fun nativePushAudio(handle: Long, audio: FloatArray): String?
         @JvmStatic external fun nativeFinishSession(handle: Long): String?
