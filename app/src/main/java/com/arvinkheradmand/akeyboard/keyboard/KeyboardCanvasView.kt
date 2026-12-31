@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.view.MotionEvent
 import android.view.HapticFeedbackConstants
 import android.view.View
+import com.arvinkheradmand.akeyboard.emoji.EmojiCatalog
 import kotlin.math.max
 import kotlin.math.min
 
@@ -30,6 +31,8 @@ class KeyboardCanvasView(
     private var symbols = false
     private var emoji = false
     private var shifted = false
+    private var emojiCategoryIndex = 0
+    private var emojiPage = 0
     private var pressed: PlacedKey? = null
     private var dark = false
 
@@ -47,6 +50,30 @@ class KeyboardCanvasView(
         this.shifted = shifted
         rebuild()
         invalidate()
+    }
+
+    fun setEmojiCategory(index: Int) {
+        emojiCategoryIndex = index.coerceIn(0, EmojiCatalog.categories.lastIndex)
+        emojiPage = 0
+        rebuild()
+        invalidate()
+    }
+
+    fun moveEmojiPage(delta: Int) {
+        val items = selectedEmojiList()
+        val lastPage = ((items.size - 1).coerceAtLeast(0)) / 32
+        emojiPage = (emojiPage + delta).coerceIn(0, lastPage)
+        rebuild()
+        invalidate()
+    }
+
+    private fun selectedEmojiList(): List<String> {
+        if (emojiCategoryIndex == 0) {
+            return KeyboardPreferences.recentEmojis(context).ifEmpty {
+                EmojiCatalog.categories[0].emojis
+            }
+        }
+        return EmojiCatalog.categories[emojiCategoryIndex].emojis
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -118,10 +145,25 @@ class KeyboardCanvasView(
 
     private fun buildRows(): List<List<Key>> {
         if (emoji) {
-            val faces = "😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😍 🥰 😎 🤔 😴 😭 😡 👍 👎 👏 🙏 ❤️ 💙 💚 💛 💜 🔥 🎉 🌹".split(" ")
-            val rows = faces.chunked(8).map { row -> row.map { Key(it, KeyAction.Text(it)) } }.toMutableList()
-            rows.add(listOf(Key("ABC", KeyAction.Emoji, 1.5f, true), Key("🌐", KeyAction.Language, 1.2f, true), Key("space", KeyAction.Space, 4f), Key("⌫", KeyAction.Delete, 1.5f, true), Key("↵", KeyAction.Enter, 1.4f, true)))
-            return rows
+            val categoryRow = EmojiCatalog.categories.mapIndexed { index, category ->
+                Key(category.icon, KeyAction.EmojiCategory(index), 1f, index == emojiCategoryIndex)
+            }
+            val items = selectedEmojiList()
+            val start = emojiPage * 32
+            val pageItems = items.drop(start).take(32)
+            val emojiRows = pageItems.chunked(8).map { row ->
+                row.map { Key(it, KeyAction.Text(it)) }
+            }
+            val bottomRow = listOf(
+                Key("ABC", KeyAction.Emoji, 1.2f, true),
+                Key("🌐", KeyAction.Language, 1f, true),
+                Key("‹", KeyAction.EmojiPage(-1), 0.8f, true),
+                Key("space", KeyAction.Space, 3.2f),
+                Key("›", KeyAction.EmojiPage(1), 0.8f, true),
+                Key("⌫", KeyAction.Delete, 1.2f, true),
+                Key("↵", KeyAction.Enter, 1.2f, true)
+            )
+            return listOf(categoryRow) + emojiRows + listOf(bottomRow)
         }
         if (symbols) return listOf(
             "1234567890".map { Key(it.toString(), KeyAction.Text(it.toString())) },
