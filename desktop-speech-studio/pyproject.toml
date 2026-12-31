@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "desktop-speech-studio"
+version = "0.1.0"
+description = "Cross-platform offline speech recognition and machine translation desktop app"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = ["PyQt6>=6.7,<7", "faster-whisper>=1.1,<2", "huggingface-hub>=0.26,<2", "transformers>=4.46,<5", "sentencepiece>=0.2,<1", "safetensors>=0.4,<1", "sounddevice>=0.5,<1", "numpy>=1.26,<3", "torch>=2.2,<3"]
+
+[project.optional-dependencies]
+packaging = ["pyinstaller>=6.10,<7"]
+
+[project.scripts]
+speech-studio = "speechstudio.app:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["speechstudio*"]
