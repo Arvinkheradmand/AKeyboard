@@ -160,6 +160,11 @@ class OfflineSpeechController(
             )
             if (minimum <= 0) throw IllegalStateException("This device cannot initialize 16 kHz microphone capture")
             val bufferSize = maxOf(minimum, sampleRate / 5 * 2)
+            // Permission may be revoked after start() queues work on the capture thread.
+            // Re-check immediately before touching the microphone device.
+            if (!hasMicrophonePermission()) {
+                throw SecurityException("Microphone permission was revoked before capture started")
+            }
             val audioRecord = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
                 sampleRate,

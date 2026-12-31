@@ -62,12 +62,15 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
       - name: Run Android lint and complete unit test suite
         run: gradle --no-daemon :app:lintDebug :app:testDebugUnitTest
-      - name: Upload APK artifacts
+      - name: Upload validation reports and APK artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: akeyboard-android-apks
+          name: akeyboard-validation-reports-and-apks
           path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.sarif
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
