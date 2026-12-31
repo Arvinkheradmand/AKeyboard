@@ -172,7 +172,7 @@ class KeyboardCanvasView(
             "1234567890".map { Key(it.toString(), KeyAction.Text(it.toString())) },
             listOf("!", "@", "#", "$", "%", "&", "-", "+", "(", ")").map { Key(it, KeyAction.Text(it)) },
             listOf(Key("=\\<", KeyAction.Letters, 1.4f, true)) + listOf("*", "\"", "'", ":", ";", "/", "?").map { Key(it, KeyAction.Text(it)) } + Key("⌫", KeyAction.Delete, 1.4f, true),
-            listOf(Key("ABC", KeyAction.Letters, 1.4f, true), Key("🌐", KeyAction.Language, 1.2f, true), Key("😊", KeyAction.Emoji, 1.2f, true), Key(",", KeyAction.Text(","), 1f), Key("space", KeyAction.Space, 3.8f), Key(".", KeyAction.Text("."), 1f), Key("↵", KeyAction.Enter, 1.4f, true))
+            listOf(Key("ABC", KeyAction.Letters, 1.4f, true), Key("🌐", KeyAction.Language, 1.2f, true), Key("😊", KeyAction.Emoji, 1.2f, true), Key(",", KeyAction.Text(","), 1f), Key("space", KeyAction.Space, 3.8f), Key(".", KeyAction.Text("."), 1f), Key("🎙", KeyAction.Dictation, 1.0f, true), Key("↵", KeyAction.Enter, 1.3f, true))
         )
         val rows = when (language) {
             "fa" -> listOf("ض ص ث ق ف غ ع ه خ ح ج چ", "ش س ی ب ل ا ت ن م ک گ", "ظ ط ز ر ذ د پ و")
@@ -190,7 +190,7 @@ class KeyboardCanvasView(
             letters(rows[0]),
             letters(rows[1]),
             if (rtl) thirdRow.reversed() else thirdRow,
-            listOf(Key("123", KeyAction.Symbols, 1.35f, true), Key("🌐", KeyAction.Language, 1.1f, true), Key("😊", KeyAction.Emoji, 1.1f, true), Key(",", KeyAction.Text(","), 0.9f), Key("space", KeyAction.Space, 4.2f), Key(".", KeyAction.Text("."), 0.9f), Key("↵", KeyAction.Enter, 1.35f, true))
+            listOf(Key("123", KeyAction.Symbols, 1.35f, true), Key("🌐", KeyAction.Language, 1.1f, true), Key("😊", KeyAction.Emoji, 1.1f, true), Key(",", KeyAction.Text(","), 0.9f), Key("space", KeyAction.Space, 4.2f), Key(".", KeyAction.Text("."), 0.9f), Key("🎙", KeyAction.Dictation, 1.0f, true), Key("↵", KeyAction.Enter, 1.25f, true))
         )
     }
 

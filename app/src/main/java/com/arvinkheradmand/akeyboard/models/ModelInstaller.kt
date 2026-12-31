@@ -39,7 +39,9 @@ class ModelInstaller {
             download(model, partial, control, onProgress)
             if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                 throw IllegalStateException("Downloaded size does not match the manifest")
-            if (!sha256(partial).equals(model.sha256, ignoreCase = true)) {
+            val expectedHash = model.sha256 ?: remoteSha256(model.downloadUrl)
+                ?: throw SecurityException("The model server did not provide a verifiable SHA-256 ETag")
+            if (!sha256(partial).equals(expectedHash, ignoreCase = true)) {
                 partial.delete()
                 throw SecurityException("Model SHA-256 verification failed")
             }
@@ -89,7 +91,7 @@ class ModelInstaller {
             if (response != HttpURLConnection.HTTP_OK && !append)
                 throw IllegalStateException("Model server returned HTTP $response")
             if (!append) offset = 0L
-            val responseLength = connection.contentLengthLong
+            val responseLength = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             val total = if (expected > 0L) expected else
                 if (responseLength > 0L) offset + responseLength else -1L
             connection.inputStream.use { input ->
@@ -112,6 +114,35 @@ class ModelInstaller {
                     output.fd.sync()
                 }
             }
+        } finally { connection.disconnect() }
+    }
+
+
+    fun remoteSizeBytes(url: String): Long? {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        return try {
+            if (connection.responseCode in 200..299)
+                connection.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+            else null
+        } finally { connection.disconnect() }
+    }
+
+    private fun remoteSha256(url: String): String? {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "HEAD"
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            setRequestProperty("Accept-Encoding", "identity")
+        }
+        return try {
+            if (connection.responseCode !in 200..299) return null
+            connection.getHeaderField("ETag")?.trim()?.removePrefix("W/")?.trim('"')
+                ?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }
         } finally { connection.disconnect() }
     }
 

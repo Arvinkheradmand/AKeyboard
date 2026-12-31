@@ -15,4 +15,6 @@
     <string name="language_arabic">العربية</string>
     <string name="haptic_feedback">اهتزاز المفاتيح</string>
     <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه. صُمم التعرف على الكلام ليعمل على الجهاز دون رفع الصوت أو النص المكتوب.</string>
+    <string name="download_cancel">إلغاء</string>
+        <string name="download_cancelling">جارٍ الإلغاء…</string>
 </resources>

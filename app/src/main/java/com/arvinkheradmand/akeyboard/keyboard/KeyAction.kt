@@ -11,5 +11,6 @@ sealed class KeyAction {
     object Emoji : KeyAction()
     data class EmojiCategory(val index: Int) : KeyAction()
     data class EmojiPage(val delta: Int) : KeyAction()
+    object Dictation : KeyAction()
     object Space : KeyAction()
 }

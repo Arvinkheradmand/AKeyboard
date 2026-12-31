@@ -15,4 +15,6 @@
     <string name="language_arabic">عربی</string>
     <string name="haptic_feedback">لرزش هنگام لمس کلید</string>
     <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار برای اجرا روی دستگاه طراحی شده و صدا یا متن تایپ‌شده بارگذاری نمی‌شود.</string>
+    <string name="download_cancel">لغو</string>
+        <string name="download_cancelling">در حال لغو…</string>
 </resources>

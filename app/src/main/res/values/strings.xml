@@ -15,4 +15,6 @@
     <string name="language_arabic">Arabic</string>
     <string name="haptic_feedback">Key vibration</string>
     <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition is designed to run on-device; no audio or typed text is uploaded.</string>
+    <string name="download_cancel">Cancel</string>
+        <string name="download_cancelling">Cancelling…</string>
 </resources>

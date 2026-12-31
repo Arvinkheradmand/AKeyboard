@@ -1,28 +1,52 @@
 package com.arvinkheradmand.akeyboard
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.util.TypedValue
+import android.widget.Toast
 import com.arvinkheradmand.akeyboard.keyboard.KeyboardPreferences
+import com.arvinkheradmand.akeyboard.models.DownloadCancelledException
+import com.arvinkheradmand.akeyboard.models.DownloadControl
+import com.arvinkheradmand.akeyboard.models.DownloadPausedException
+import com.arvinkheradmand.akeyboard.models.ModelDownloadProgress
+import com.arvinkheradmand.akeyboard.models.ModelInstaller
+import com.arvinkheradmand.akeyboard.models.ModelPackage
+import com.arvinkheradmand.akeyboard.models.TinyAsrCatalog
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private lateinit var languageStatus: TextView
+    private val main = Handler(Looper.getMainLooper())
+    private val downloads = Executors.newFixedThreadPool(2)
+    private val installer = ModelInstaller()
+    private val controls = ConcurrentHashMap<String, DownloadControl>()
+    private val modelStatus = ConcurrentHashMap<String, TextView>()
+    private val modelProgress = ConcurrentHashMap<String, ProgressBar>()
+    private val modelButtons = ConcurrentHashMap<String, Button>()
+    private val cancelButtons = ConcurrentHashMap<String, Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +56,12 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::status.isInitialized) refreshStatus()
+    }
+
+    override fun onDestroy() {
+        controls.values.forEach { it.cancel() }
+        downloads.shutdownNow()
+        super.onDestroy()
     }
 
     private fun buildScreen() {
@@ -54,6 +84,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(91, 99, 112))
             setPadding(0, dp(8), 0, dp(22))
         })
+
         val setup = section(getString(R.string.setup_title))
         status = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -67,6 +98,15 @@ class MainActivity : Activity() {
         setup.addView(actionButton(getString(R.string.choose_keyboard)) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
+        setup.addView(actionButton(getString(R.string.enable_microphone)) {
+            if (android.os.Build.VERSION.SDK_INT >= 23 &&
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MICROPHONE)
+            } else {
+                Toast.makeText(this, R.string.microphone_ready, Toast.LENGTH_SHORT).show()
+            }
+        })
+
         val preferences = section(getString(R.string.keyboard_preferences))
         languageStatus = TextView(this).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
@@ -78,7 +118,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        listOf("en" to "English", "fa" to "فارسی", "ar" to "العربية").forEach { (code, title) ->
+        listOf("en" to getString(R.string.language_english), "fa" to getString(R.string.language_persian),
+            "ar" to getString(R.string.language_arabic)).forEach { (code, title) ->
             val button = Button(this).apply {
                 text = title
                 isAllCaps = false
@@ -87,9 +128,7 @@ class MainActivity : Activity() {
                     refreshStatus()
                 }
             }
-            languageRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-                marginEnd = dp(5)
-            })
+            languageRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
         }
         preferences.addView(languageRow)
         val haptics = Switch(this).apply {
@@ -104,6 +143,17 @@ class MainActivity : Activity() {
         preferences.addView(haptics, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
         ).apply { topMargin = dp(10) })
+
+        val models = section(getString(R.string.speech_models_title))
+        models.addView(TextView(this).apply {
+            text = getString(R.string.speech_models_description)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(100, 108, 121))
+            setPadding(0, 0, 0, dp(12))
+        })
+        TinyAsrCatalog.sharedAssets.forEach { addModelRow(models, it) }
+        TinyAsrCatalog.speechPacks.forEach { addModelRow(models, it) }
+
         root.addView(TextView(this).apply {
             text = getString(R.string.privacy_note)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -113,6 +163,176 @@ class MainActivity : Activity() {
         refreshStatus()
         setContentView(scroll)
     }
+
+    private fun addModelRow(parent: LinearLayout, model: ModelPackage) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(9), 0, dp(9))
+        }
+        val title = TextView(this).apply {
+            text = model.id.uppercase()
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(37, 44, 56))
+        }
+        val detail = TextView(this).apply {
+            text = model.languageCodes.joinToString(" · ")
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(105, 112, 124))
+        }
+        val state = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(73, 91, 113))
+        }
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
+        }
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val action = Button(this).apply {
+            isAllCaps = false
+            setOnClickListener { handleModelAction(model) }
+        }
+        val cancel = Button(this).apply {
+            text = getString(R.string.download_cancel)
+            isAllCaps = false
+            visibility = View.GONE
+            setOnClickListener {
+                val active = controls[model.id]
+                val wasPaused = active?.paused?.get() == true
+                active?.cancel()
+                modelStatus[model.id]?.text = getString(R.string.download_cancelling)
+                if (wasPaused) {
+                    File(modelDirectory(), "${model.fileName}.part").delete()
+                    controls.remove(model.id)
+                    cancelButtons[model.id]?.visibility = View.GONE
+                    modelProgress[model.id]?.visibility = View.GONE
+                    refreshModelRow(model)
+                }
+            }
+        }
+        actions.addView(action, LinearLayout.LayoutParams(0, dp(48), 1f))
+        actions.addView(cancel, LinearLayout.LayoutParams(0, dp(48), 1f))
+        modelStatus[model.id] = state
+        modelProgress[model.id] = progress
+        modelButtons[model.id] = action
+        cancelButtons[model.id] = cancel
+        row.addView(title)
+        row.addView(detail)
+        row.addView(state)
+        row.addView(progress)
+        row.addView(actions)
+        parent.addView(row)
+        refreshModelRow(model)
+        row.addView(View(this).apply { setBackgroundColor(0xFFE8EBF0.toInt()) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+    }
+
+    private fun handleModelAction(model: ModelPackage) {
+        val existing = controls[model.id]
+        if (existing != null && !existing.cancelled.get() && !existing.paused.get()) {
+            existing.pause()
+            modelStatus[model.id]?.text = getString(R.string.download_pausing)
+            return
+        }
+        startModelDownload(model)
+    }
+
+    private fun startModelDownload(model: ModelPackage) {
+        val control = DownloadControl()
+        controls[model.id] = control
+        modelButtons[model.id]?.apply { isEnabled = false; text = getString(R.string.download_starting) }
+        cancelButtons[model.id]?.visibility = View.VISIBLE
+        modelProgress[model.id]?.visibility = View.VISIBLE
+        modelProgress[model.id]?.isIndeterminate = true
+        modelStatus[model.id]?.text = getString(R.string.checking_model_size)
+        downloads.execute {
+            try {
+                val exactSize = installer.remoteSizeBytes(model.downloadUrl)
+                main.post {
+                    modelStatus[model.id]?.text = exactSize?.let {
+                        getString(R.string.model_download_size, formatMiB(it))
+                    } ?: getString(R.string.model_size_from_transfer)
+                }
+                val installed = installer.downloadAndInstall(model, modelDirectory(), control) { progress ->
+                    main.post { updateProgress(model, progress) }
+                }
+                main.post {
+                    controls.remove(model.id)
+                    cancelButtons[model.id]?.visibility = View.GONE
+                    modelStatus[model.id]?.text = getString(R.string.model_installed, formatMiB(installed.length()))
+                    modelProgress[model.id]?.visibility = View.GONE
+                    refreshModelRow(model)
+                }
+            } catch (_: DownloadPausedException) {
+                main.post {
+                    modelStatus[model.id]?.text = getString(R.string.download_paused)
+                    modelButtons[model.id]?.apply { isEnabled = true; text = getString(R.string.download_resume) }
+                    cancelButtons[model.id]?.visibility = View.VISIBLE
+                }
+            } catch (_: DownloadCancelledException) {
+                main.post {
+                    controls.remove(model.id)
+                    cancelButtons[model.id]?.visibility = View.GONE
+                    modelStatus[model.id]?.text = getString(R.string.download_cancelled)
+                    refreshModelRow(model)
+                }
+            } catch (error: Exception) {
+                main.post {
+                    controls.remove(model.id)
+                    cancelButtons[model.id]?.visibility = View.GONE
+                    modelStatus[model.id]?.text = error.message ?: getString(R.string.model_download_failed)
+                    refreshModelRow(model)
+                }
+            }
+        }
+    }
+
+    private fun updateProgress(model: ModelPackage, progress: ModelDownloadProgress) {
+        val bar = modelProgress[model.id] ?: return
+        if (progress.totalBytes > 0L) {
+            bar.isIndeterminate = false
+            bar.progress = progress.percent
+            modelStatus[model.id]?.text = getString(
+                R.string.model_progress,
+                formatMiB(progress.downloadedBytes),
+                formatMiB(progress.totalBytes),
+                progress.percent
+            )
+        } else {
+            bar.isIndeterminate = true
+            modelStatus[model.id]?.text = getString(R.string.model_downloaded, formatMiB(progress.downloadedBytes))
+        }
+        modelButtons[model.id]?.apply { isEnabled = true; text = getString(R.string.download_pause) }
+        cancelButtons[model.id]?.visibility = View.VISIBLE
+    }
+
+    private fun refreshModelRow(model: ModelPackage) {
+        if (controls[model.id]?.let { !it.cancelled.get() } == true) return
+        val installed = File(modelDirectory(), model.installedFileName)
+        if (installed.isFile && installed.length() > 0L) {
+            cancelButtons[model.id]?.visibility = View.GONE
+            modelStatus[model.id]?.text = getString(R.string.model_installed, formatMiB(installed.length()))
+            modelButtons[model.id]?.text = getString(R.string.model_remove)
+            modelButtons[model.id]?.isEnabled = true
+            modelButtons[model.id]?.setOnClickListener {
+                installed.delete()
+                refreshModelRow(model)
+            }
+        } else {
+            modelStatus[model.id]?.text = getString(R.string.model_not_installed)
+            modelButtons[model.id]?.text = getString(R.string.model_download)
+            modelButtons[model.id]?.isEnabled = true
+            modelButtons[model.id]?.setOnClickListener { handleModelAction(model) }
+        }
+    }
+
+    private fun modelDirectory(): File = File(filesDir, "models").apply { if (!exists()) mkdirs() }
+    private fun formatMiB(bytes: Long): String =
+        String.format(java.util.Locale.ROOT, "%.2f MB", bytes / 1_000_000.0)
 
     private fun section(title: String): LinearLayout {
         val card = LinearLayout(this).apply {
@@ -138,11 +358,7 @@ class MainActivity : Activity() {
     }
 
     private fun actionButton(title: String, action: () -> Unit): Button =
-        Button(this).apply {
-            text = title
-            isAllCaps = false
-            setOnClickListener { action() }
-        }
+        Button(this).apply { text = title; isAllCaps = false; setOnClickListener { action() } }
 
     private fun refreshStatus() {
         val enabled = isKeyboardEnabled()
@@ -155,6 +371,8 @@ class MainActivity : Activity() {
                 else -> getString(R.string.language_english)
             }
         )
+        TinyAsrCatalog.sharedAssets.forEach { refreshModelRow(it) }
+        TinyAsrCatalog.speechPacks.forEach { refreshModelRow(it) }
     }
 
     private fun isKeyboardEnabled(): Boolean {
@@ -164,4 +382,6 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    companion object { private const val REQUEST_MICROPHONE = 7301 }
 }
