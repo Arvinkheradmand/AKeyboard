@@ -222,7 +222,13 @@ val downloadEmojiAnnotations by tasks.registering {
                     }
                     require(temporary.length() >= minimumBytes) { "Incomplete CLDR file: " + target.name }
                     val prefix = temporary.inputStream().bufferedReader(Charsets.UTF_8).use { it.readLine() }
-                    require(prefix?.trim() == "{") { "Invalid CLDR JSON: " + target.name }
+                    if (target.name.endsWith(".json")) {
+                        require(prefix?.trim() == "{") { "Invalid CLDR JSON: " + target.name }
+                    } else {
+                        require(prefix?.startsWith("UNICODE LICENSE", ignoreCase = true) == true) {
+                            "Invalid CLDR license file: " + target.name
+                        }
+                    }
                     if (target.exists() && !target.delete()) throw java.io.IOException("Cannot replace " + target.name)
                     if (!temporary.renameTo(target)) throw java.io.IOException("Cannot install " + target.name)
                     return
