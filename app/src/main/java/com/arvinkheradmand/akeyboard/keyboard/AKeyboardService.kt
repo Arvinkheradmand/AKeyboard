@@ -11,6 +11,22 @@ import android.widget.Toast
 import com.arvinkheradmand.akeyboard.models.TinyAsrCatalog
 import com.arvinkheradmand.akeyboard.speech.OfflineSpeechController
 import java.io.File
+import android.content.ClipDescription
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.inputmethod.InputConnection
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.ScrollView
+import android.widget.TextView
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.Executors
 
 class AKeyboardService : InputMethodService() {
     private var keyboardView: KeyboardCanvasView? = null
@@ -24,18 +40,25 @@ class AKeyboardService : InputMethodService() {
     private var sensitiveField = false
     private var discardDictationResult = false
     private var speechController: OfflineSpeechController? = null
-    private val clipboardHistory = ArrayDeque<String>()
+    private val clipboardStore by lazy { ClipboardHistoryStore(this) }
+    private val clipboardSearchExecutor = Executors.newSingleThreadExecutor()
+    private val clipboardMainHandler = Handler(Looper.getMainLooper())
+    private var clipboardSearchGeneration = 0
+    private var clipboardSearchRunnable: Runnable? = null
+    private var codeOrStructuredField = false
+    private var codeField = false
     private var composingWord = ""
     private var previousWord = ""
     private var spellCheckerSession: android.view.textservice.SpellCheckerSession? = null
     private val sessionNextWords = LinkedHashMap<String, LinkedHashMap<String, Int>>()
     private val spellCheckerListener = object : android.view.textservice.SpellCheckerSession.SpellCheckerSessionListener {
         override fun onGetSuggestions(results: Array<android.view.textservice.SuggestionsInfo>) {
-            if (sensitiveField || composingWord.isBlank()) return
+            if (sensitiveField || codeField || composingWord.isBlank()) return
             val candidates = results.flatMap { info ->
                 (0 until info.suggestionsCount).mapNotNull { index -> info.getSuggestionAt(index) }
             }.distinct().take(3)
-            if (candidates.isNotEmpty() && currentSuggestions().isEmpty()) keyboardView?.setSuggestions(candidates)
+            val merged = (currentSuggestions() + candidates).distinct().take(3)
+            if (merged.isNotEmpty()) keyboardView?.setSuggestions(merged)
         }
         override fun onGetSentenceSuggestions(results: Array<android.view.textservice.SentenceSuggestionsInfo>) = Unit
     }
@@ -47,6 +70,8 @@ class AKeyboardService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         currentLanguage = KeyboardPreferences.language(this)
+        ClipboardCleanupJobService.schedule(this)
+        clipboardStore.cleanup()
         speechController = OfflineSpeechController(this, object : OfflineSpeechController.Listener {
             override fun onState(message: String) {
                 if (message == "Listening offline")
@@ -93,6 +118,8 @@ class AKeyboardService : InputMethodService() {
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
         sensitiveField = isSensitiveField(info)
+        codeField = isCodeField(info)
+        codeOrStructuredField = isCodeOrStructuredField(info)
         if (!sensitiveField && KeyboardPreferences.clipboardEnabled(this))
             clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         if (sensitiveField) {
@@ -100,7 +127,11 @@ class AKeyboardService : InputMethodService() {
             speechController?.stop()
             dictationActive = false
         }
-        if (!KeyboardPreferences.clipboardEnabled(this) || sensitiveField) clipboardHistory.clear()
+        if (!KeyboardPreferences.clipboardEnabled(this)) clipboardStore.clear()
+        else {
+            clipboardStore.cleanup()
+            if (!sensitiveField) captureClipboard()
+        }
         currentLanguage = KeyboardPreferences.language(this)
         openSpellChecker()
         symbols = false
@@ -131,6 +162,9 @@ class AKeyboardService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        clipboardSearchRunnable?.let(clipboardMainHandler::removeCallbacks)
+        clipboardSearchExecutor.shutdownNow()
         speechController?.close()
         speechController = null
         super.onDestroy()
@@ -147,6 +181,36 @@ class AKeyboardService : InputMethodService() {
             InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
             else -> false
         }
+    }
+
+    /**
+     * Android has no universal code-editor input type. Prefer explicit editor hints or
+     * known IDE/terminal package identifiers, then use a conservative source-code
+     * context heuristic while the user types. Ordinary multiline chat fields stay normal.
+     */
+    private fun isCodeField(info: EditorInfo?): Boolean {
+        if (info == null) return false
+        val hints = info.privateImeOptions.orEmpty().lowercase(Locale.ROOT)
+        val packageName = info.packageName.orEmpty().lowercase(Locale.ROOT)
+        return listOf("code", "terminal", "programming").any { it in hints } ||
+            listOf("termux", "acode", "spck", "droidedit", "anwriter", "quickedit", "ide.").any { it in packageName }
+    }
+
+    private fun isCodeOrStructuredField(info: EditorInfo?): Boolean {
+        val inputType = info?.inputType ?: return false
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        val structuredVariation = variation == InputType.TYPE_TEXT_VARIATION_URI ||
+            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_FILTER
+        val privateHints = info.privateImeOptions.orEmpty().lowercase(Locale.ROOT)
+        return isCodeField(info) || structuredVariation || "noautocorrect" in privateHints
+    }
+
+    private fun looksLikeSourceCode(value: String): Boolean {
+        if (value.length < 5) return false
+        return Regex("""\b(fun|class|const|let|var|def|return|import|package|public|private|override)\b|[{};]|=>|::""")
+            .containsMatchIn(value)
     }
 
     private fun handle(action: KeyAction) {
@@ -173,7 +237,7 @@ class AKeyboardService : InputMethodService() {
                     emojiSearchQuery = (emojiSearchQuery + " ").take(48)
                     keyboardView?.setEmojiSearchQuery(emojiSearchQuery)
                 } else {
-                    val correction = if (KeyboardPreferences.autocorrectEnabled(this))
+                    val correction = if (KeyboardPreferences.autocorrectEnabled(this) && !codeOrStructuredField && !codeField)
                         TypingEngine.autocorrect(composingWord, KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en")
                     else null
                     if (correction != null) {
@@ -279,6 +343,13 @@ class AKeyboardService : InputMethodService() {
     }
 
     private fun updateComposingState(inserted: String) {
+        if (!codeField) {
+            val context = currentInputConnection?.getTextBeforeCursor(240, 0)?.toString().orEmpty()
+            if (looksLikeSourceCode(context + inserted)) {
+                codeField = true
+                codeOrStructuredField = true
+            }
+        }
         if (inserted.any { it.isWhitespace() || it in ".,!?;:،؛؟" }) {
             val parts = inserted.split(Regex("[\\s.,!?;:،؛؟]+"))
             if (parts.size > 1 && parts.first().isNotBlank()) previousWord = parts.first()
@@ -292,16 +363,18 @@ class AKeyboardService : InputMethodService() {
     private fun currentSuggestions(): List<String> {
         if (!KeyboardPreferences.suggestionsEnabled(this) || sensitiveField || emoji || symbols) return emptyList()
         val tag = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
-        val learnedNext = if (composingWord.isBlank() && KeyboardPreferences.personalizedPredictionsEnabled(this)) {
+        val base = if (codeField) TypingEngine.codeSuggestions(composingWord)
+            else TypingEngine.suggestions(composingWord, previousWord, tag)
+        val learnedNext = if (!codeField && composingWord.isBlank() && KeyboardPreferences.personalizedPredictionsEnabled(this)) {
             sessionNextWords[previousWord]?.entries?.sortedByDescending { it.value }?.map { it.key }?.take(3).orEmpty()
         } else emptyList()
-        return (TypingEngine.suggestions(composingWord, previousWord, tag) + learnedNext).distinct().take(3)
+        return (base + learnedNext).distinct().take(3)
     }
 
     private fun refreshSuggestions() {
         val local = currentSuggestions()
         keyboardView?.setSuggestions(local)
-        if (local.isEmpty() && composingWord.isNotBlank()) {
+        if (local.size < 3 && composingWord.isNotBlank() && !codeField) {
             try {
                 spellCheckerSession?.getSuggestions(android.view.textservice.TextInfo(composingWord), 3)
             } catch (_: RuntimeException) { }
@@ -324,38 +397,158 @@ class AKeyboardService : InputMethodService() {
     private fun captureClipboard() {
         if (sensitiveField || !KeyboardPreferences.clipboardEnabled(this)) return
         val clip = clipboardManager?.primaryClip ?: return
+        val description = clip.description
+        val markedSensitive = android.os.Build.VERSION.SDK_INT >= 24 && description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true
+        if (markedSensitive) return
         for (i in 0 until clip.itemCount) {
-            val value = clip.getItemAt(i).coerceToText(this)?.toString()?.trim().orEmpty()
-            if (value.isNotEmpty() && value.length <= 4000) {
-                clipboardHistory.remove(value)
-                clipboardHistory.addFirst(value)
-            }
+            val value = try { clip.getItemAt(i).coerceToText(this)?.toString() } catch (_: RuntimeException) { null }
+            if (!value.isNullOrEmpty()) clipboardStore.save(value)
         }
-        while (clipboardHistory.size > 12) clipboardHistory.removeLast()
     }
 
     private fun showClipboardHistory() {
         if (sensitiveField || !KeyboardPreferences.clipboardEnabled(this)) return
-        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
-        manager.primaryClip?.let { clip ->
-            for (i in 0 until clip.itemCount) {
-                val value = clip.getItemAt(i).coerceToText(this)?.toString()?.trim().orEmpty()
-                if (value.isNotEmpty() && value.length <= 4000) {
-                    clipboardHistory.remove(value)
-                    clipboardHistory.addFirst(value)
+        clipboardStore.cleanup()
+
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density + 0.5f).toInt()
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(4))
+        }
+        val search = EditText(this).apply {
+            hint = getString(com.arvinkheradmand.akeyboard.R.string.clipboard_search)
+            singleLine = true
+            setTextSize(15f)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val list = ListView(this)
+        root.addView(search, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ))
+        root.addView(list, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(390)
+        ))
+
+        val entries = mutableListOf<ClipboardHistoryStore.Entry>()
+        val rows = mutableListOf<String>()
+        val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, rows) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
+                val view = (convertView as? TextView) ?: TextView(this@AKeyboardService).apply {
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    setTextSize(14f)
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }
+                view.text = getItem(position)
+                return view
+            }
+        }
+        list.adapter = adapter
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(com.arvinkheradmand.akeyboard.R.string.clipboard_history)
+            .setView(root)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(com.arvinkheradmand.akeyboard.R.string.clipboard_clear_all, null)
+            .create()
+
+        fun render(query: String) {
+            clipboardSearchRunnable?.let(clipboardMainHandler::removeCallbacks)
+            val generation = ++clipboardSearchGeneration
+            val task = Runnable {
+                clipboardSearchExecutor.execute {
+                    val found = clipboardStore.entries(query)
+                    clipboardMainHandler.post {
+                        if (generation != clipboardSearchGeneration || !dialog.isShowing) return@post
+                        entries.clear()
+                        entries.addAll(found)
+                        rows.clear()
+                        rows.addAll(found.map { entry ->
+                            val preview = entry.preview.ifBlank { getString(com.arvinkheradmand.akeyboard.R.string.clipboard_empty_item) }
+                            preview + "\n" + getString(
+                                com.arvinkheradmand.akeyboard.R.string.clipboard_item_details,
+                                entry.characterCount,
+                                android.text.format.DateFormat.getTimeFormat(this).format(Date(entry.createdAt))
+                            )
+                        })
+                        adapter.notifyDataSetChanged()
+                    }
+                }
+            }
+            clipboardSearchRunnable = task
+            clipboardMainHandler.postDelayed(task, 180L)
+        }
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        list.setOnItemClickListener { _, _, position, _ ->
+            val selected = entries.getOrNull(position) ?: return@setOnItemClickListener
+            clipboardSearchExecutor.execute {
+                val fullText = clipboardStore.read(selected.id)
+                clipboardMainHandler.post {
+                    if (fullText == null || !dialog.isShowing) return@post
+                    val codeLike = fullText.contains('\n') || fullText.contains('{') || fullText.contains("=>")
+                    val content = TextView(this).apply {
+                        text = fullText
+                        textSize = 14f
+                        typeface = if (codeLike) android.graphics.Typeface.MONOSPACE else android.graphics.Typeface.DEFAULT
+                        setTextIsSelectable(true)
+                        setPadding(dp(16), dp(12), dp(16), dp(12))
+                    }
+                    val scroll = ScrollView(this).apply { addView(content) }
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle(com.arvinkheradmand.akeyboard.R.string.clipboard_preview)
+                        .setView(scroll)
+                        .setPositiveButton(com.arvinkheradmand.akeyboard.R.string.clipboard_paste) { _, _ ->
+                            currentInputConnection?.commitText(fullText, 1)
+                            composingWord = ""
+                            refreshSuggestions()
+                        }
+                        .setNeutralButton(com.arvinkheradmand.akeyboard.R.string.clipboard_copy) { _, _ ->
+                            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("AKeyboard", fullText))
+                        }
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show()
                 }
             }
         }
-        while (clipboardHistory.size > 12) clipboardHistory.removeLast()
-        if (clipboardHistory.isEmpty()) {
-            Toast.makeText(this, com.arvinkheradmand.akeyboard.R.string.clipboard_empty, Toast.LENGTH_SHORT).show()
-            return
+        list.setOnItemLongClickListener { _, _, position, _ ->
+            val selected = entries.getOrNull(position) ?: return@setOnItemLongClickListener true
+            android.app.AlertDialog.Builder(this)
+                .setMessage(com.arvinkheradmand.akeyboard.R.string.clipboard_delete_confirm)
+                .setPositiveButton(com.arvinkheradmand.akeyboard.R.string.clipboard_delete) { _, _ ->
+                    clipboardStore.delete(selected.id)
+                    render(search.text.toString())
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            true
         }
-        val items = clipboardHistory.toTypedArray()
-        android.app.AlertDialog.Builder(this)
-            .setTitle(com.arvinkheradmand.akeyboard.R.string.clipboard_history)
-            .setItems(items) { _, index -> handle(KeyAction.ClipboardInsert(items[index])) }
-            .setNegativeButton(android.R.string.cancel, null).show()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                android.app.AlertDialog.Builder(this)
+                    .setMessage(com.arvinkheradmand.akeyboard.R.string.clipboard_clear_confirm)
+                    .setPositiveButton(com.arvinkheradmand.akeyboard.R.string.clipboard_clear_all) { _, _ ->
+                        clipboardStore.clear()
+                        render("")
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
+        }
+        dialog.setOnDismissListener {
+            clipboardSearchRunnable?.let(clipboardMainHandler::removeCallbacks)
+            clipboardSearchGeneration++
+        }
+        dialog.show()
+        render("")
     }
 
     private fun toggleDictation() {

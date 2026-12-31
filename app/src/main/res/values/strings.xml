@@ -14,7 +14,7 @@
     <string name="language_persian">Persian</string>
     <string name="language_arabic">Arabic</string>
     <string name="haptic_feedback">Key vibration</string>
-    <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition runs on-device. Optional clipboard history and personalized predictions stay in memory only and can be disabled.</string>
+    <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition runs on-device. Optional clipboard history is compressed in private app storage and expires automatically after five hours. Personalized predictions are optional.</string>
     <string name="download_cancel">Cancel</string>
         <string name="download_cancelling">Cancelling…</string>
     <string name="app_language_title">Application language</string>

@@ -264,6 +264,12 @@ class MainActivity : Activity() {
             KeyboardPreferences.clipboardEnabled(this), KeyboardPreferences::setClipboardEnabled)
         addPreferenceSwitch(privacy, getString(R.string.personalized_predictions),
             KeyboardPreferences.personalizedPredictionsEnabled(this), KeyboardPreferences::setPersonalizedPredictionsEnabled)
+        privacy.addView(TextView(this).apply {
+            text = getString(R.string.clipboard_policy_description)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(103, 111, 124))
+            setPadding(dp(4), dp(2), dp(4), dp(10))
+        })
 
         root.addView(TextView(this).apply {
             text = getString(R.string.privacy_note)

@@ -37,3 +37,10 @@
 - Network is used only for explicit model downloads.
 - No broad storage permission is requested.
 - Android backup and cleartext network traffic are disabled.
+
+
+## Clipboard storage and retention
+
+Clipboard payloads are stored as gzip-compressed files in the application's private files directory. SQLite stores only metadata, SHA-256 de-duplication keys, previews, byte counts, creation timestamps, and individual expiry timestamps. The policy is 500 entries, 5 hours per entry, 10 MiB per entry, and 50 MiB aggregate compressed payload storage. Search and full-text preview load payloads on demand. A periodic JobScheduler task physically removes expired files; every read also enforces expiry immediately.
+
+Clipboard capture excludes password/sensitive editor fields and clips marked with Android's sensitive clip metadata. The store is local and does not upload clipboard contents.

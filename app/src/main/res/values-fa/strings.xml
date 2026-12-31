@@ -14,7 +14,7 @@
     <string name="language_persian">فارسی</string>
     <string name="language_arabic">عربی</string>
     <string name="haptic_feedback">لرزش هنگام لمس کلید</string>
-    <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار روی دستگاه انجام می‌شود. تاریخچهٔ کلیپ‌بورد و پیشنهادهای شخصی اختیاری‌اند، فقط در حافظه می‌مانند و قابل غیرفعال‌سازی هستند.</string>
+    <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار روی دستگاه انجام می‌شود. تاریخچهٔ کلیپ‌بورد اختیاری است، به‌صورت فشرده در فضای خصوصی برنامه ذخیره می‌شود و پس از پنج ساعت منقضی می‌شود. پیشنهادهای شخصی نیز اختیاری‌اند.</string>
     <string name="download_cancel">لغو</string>
         <string name="download_cancelling">در حال لغو…</string>
     <string name="app_language_title">زبان برنامه</string>

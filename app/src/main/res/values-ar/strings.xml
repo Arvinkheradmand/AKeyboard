@@ -14,7 +14,7 @@
     <string name="language_persian">الفارسية</string>
     <string name="language_arabic">العربية</string>
     <string name="haptic_feedback">اهتزاز المفاتيح</string>
-    <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه، ويعمل التعرف على الكلام على الجهاز. سجل الحافظة واقتراحات الكلمات الشخصية اختياريان، ويُحتفظ بهما في الذاكرة فقط ويمكن تعطيلهما.</string>
+    <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه، ويعمل التعرف على الكلام على الجهاز. سجل الحافظة اختياري، ويُخزّن مضغوطاً في مساحة التطبيق الخاصة وتنتهي صلاحيته تلقائياً بعد خمس ساعات. اقتراحات الكلمات الشخصية اختيارية أيضاً.</string>
     <string name="download_cancel">إلغاء</string>
         <string name="download_cancelling">جارٍ الإلغاء…</string>
     <string name="app_language_title">لغة التطبيق</string>

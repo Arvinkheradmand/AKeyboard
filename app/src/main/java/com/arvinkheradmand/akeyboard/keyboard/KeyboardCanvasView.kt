@@ -141,7 +141,7 @@ class KeyboardCanvasView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(if (dark) 0xFF202124.toInt() else 0xFFD1D5DB.toInt())
+        canvas.drawColor(if (dark) 0xFF1C1C1E.toInt() else 0xFFD1D5DB.toInt())
         keys.forEach { drawKey(canvas, it) }
     }
 
@@ -172,18 +172,20 @@ class KeyboardCanvasView(
         val key = placed.key
         val isPressed = key == pressed?.key
         val rect = if (isPressed) RectF(placed.rect).apply { inset(1.5f * density, 1.5f * density) } else placed.rect
+        val suggestionCell = key.action is KeyAction.Suggestion
         val fill = when {
-            isPressed -> if (dark) 0xFF777B83.toInt() else 0xFFB5BBC4.toInt()
-            key.special -> if (dark) 0xFF41454D.toInt() else 0xFFADB4BE.toInt()
-            else -> if (dark) 0xFF555A63.toInt() else 0xFFF9FAFC.toInt()
+            isPressed -> if (dark) 0xFF77777A.toInt() else 0xFFB8BEC8.toInt()
+            key.special -> if (dark) 0xFF48484A.toInt() else 0xFFADB5C0.toInt()
+            else -> if (dark) 0xFF636366.toInt() else 0xFFFAFAFC.toInt()
         }
         paint.clearShadowLayer()
         paint.color = fill
         paint.style = Paint.Style.FILL
-        if (!dark && !key.special) paint.setShadowLayer(1.2f * density, 0f, 1.5f * density, 0x55000000)
-        canvas.drawRoundRect(rect, 5.5f * density, 5.5f * density, paint)
+        if (!suggestionCell && !dark && !key.special)
+            paint.setShadowLayer(1.15f * density, 0f, 1.4f * density, 0x44000000)
+        if (!suggestionCell) canvas.drawRoundRect(rect, 5.2f * density, 5.2f * density, paint)
         paint.clearShadowLayer()
-        paint.color = if (key.special && !dark) 0xFF20242B.toInt() else if (dark) 0xFFF5F5F5.toInt() else 0xFF202124.toInt()
+        paint.color = if (dark) 0xFFF5F5F7.toInt() else 0xFF202124.toInt()
         paint.textAlign = Paint.Align.CENTER
         val emojiKey = isEmojiLabel(key.label)
         val locale = Locale.forLanguageTag(currentProfile().languageTag)
@@ -213,10 +215,10 @@ class KeyboardCanvasView(
     private fun rebuild() {
         keys.clear()
         if (width <= 0 || height <= 0) return
-        val gap = 4f * density
+        val gap = 4.2f * density
         val side = 3f * density
         val rows = buildRows()
-        val rowGap = 7f * density
+        val rowGap = 7.5f * density
         val rowHeight = (height - side * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f) / rows.size
         rows.forEachIndexed { rowIndex, row ->
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
@@ -352,7 +354,7 @@ class KeyboardCanvasView(
             (if (clipboardEnabled) listOf("📋") else emptyList())
         val suggestionRow = suggestionItems.map { value ->
             if (value == "📋") Key(value, KeyAction.Clipboard, 0.9f, true)
-            else Key(value, KeyAction.Suggestion(value), 1f, true)
+            else Key(value, KeyAction.Suggestion(value), 1f, false)
         }
         return (if (suggestionRow.isNotEmpty()) listOf(suggestionRow) else emptyList()) + listOf(
             first, second, if (rtl) third.reversed() else third,
