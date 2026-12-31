@@ -39,7 +39,6 @@ class KeyboardCanvasView(
     init {
         isFocusable = true
         isFocusableInTouchMode = true
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
         updateTheme()
     }
 
@@ -88,8 +87,12 @@ class KeyboardCanvasView(
         super.onDraw(canvas)
         updateTheme()
         canvas.drawColor(if (dark) 0xFF202124.toInt() else 0xFFD1D5DB.toInt())
-        rebuild()
         for (placed in keys) drawKey(canvas, placed)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        rebuild()
     }
 
     private fun updateTheme() {
@@ -172,14 +175,21 @@ class KeyboardCanvasView(
             listOf(Key("ABC", KeyAction.Letters, 1.4f, true), Key("🌐", KeyAction.Language, 1.2f, true), Key("😊", KeyAction.Emoji, 1.2f, true), Key(",", KeyAction.Text(","), 1f), Key("space", KeyAction.Space, 3.8f), Key(".", KeyAction.Text("."), 1f), Key("↵", KeyAction.Enter, 1.4f, true))
         )
         val rows = when (language) {
-            "fa" -> listOf("ض ص ث ق ف غ ع ه خ ح ج چ", "ش س ی ب ل ا ت ن م ک گ", "ظ ط ز ر ذ د ئ و")
+            "fa" -> listOf("ض ص ث ق ف غ ع ه خ ح ج چ", "ش س ی ب ل ا ت ن م ک گ", "ظ ط ز ر ذ د پ و")
             "ar" -> listOf("ض ص ث ق ف غ ع ه خ ح ج", "ش س ي ب ل ا ت ن م ك", "ظ ط ز ر ذ د و")
             else -> listOf("q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m")
         }
+        val rtl = language == "fa" || language == "ar"
+        fun letters(line: String): List<Key> = line.split(" ").map {
+            Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it))
+        }.let { if (rtl) it.reversed() else it }
+        val thirdRow = listOf(Key("⇧", KeyAction.Shift, 1.45f, true)) +
+            rows[2].split(" ").map { Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it)) } +
+            Key("⌫", KeyAction.Delete, 1.45f, true)
         return listOf(
-            rows[0].split(" ").map { Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it)) },
-            rows[1].split(" ").map { Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it)) },
-            listOf(Key("⇧", KeyAction.Shift, 1.45f, true)) + rows[2].split(" ").map { Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it)) } + Key("⌫", KeyAction.Delete, 1.45f, true),
+            letters(rows[0]),
+            letters(rows[1]),
+            if (rtl) thirdRow.reversed() else thirdRow,
             listOf(Key("123", KeyAction.Symbols, 1.35f, true), Key("🌐", KeyAction.Language, 1.1f, true), Key("😊", KeyAction.Emoji, 1.1f, true), Key(",", KeyAction.Text(","), 0.9f), Key("space", KeyAction.Space, 4.2f), Key(".", KeyAction.Text("."), 0.9f), Key("↵", KeyAction.Enter, 1.35f, true))
         )
     }
