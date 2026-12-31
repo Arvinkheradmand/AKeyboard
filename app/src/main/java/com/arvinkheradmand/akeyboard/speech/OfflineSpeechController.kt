@@ -1,0 +1,218 @@
+package com.arvinkheradmand.akeyboard.speech
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * In-memory microphone pipeline for the local TinyASR engine.
+ * All native model/session calls are serialized on one worker thread.
+ * No audio is written to disk or sent over the network.
+ */
+class OfflineSpeechController(
+    private val context: Context,
+    private val listener: Listener
+) {
+    interface Listener {
+        fun onState(message: String)
+        fun onPartial(text: String)
+        fun onFinal(text: String)
+        fun onError(message: String)
+    }
+
+    private val worker: ExecutorService = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val stopRequested = AtomicBoolean(false)
+    @Volatile private var recorder: AudioRecord? = null
+    private var nativeHandle: Long = 0L
+    private var languageIdentifierLoaded = false
+    private var closed = false
+
+    fun loadModels(asrFile: File, vadFile: File, lidFile: File?, onLoaded: (Boolean) -> Unit) {
+        worker.execute {
+            if (closed) {
+                post { onLoaded(false) }
+                return@execute
+            }
+            try {
+                if (!asrFile.isFile || !vadFile.isFile) {
+                    throw IllegalStateException("Required verified model files are missing")
+                }
+                if (nativeHandle != 0L) {
+                    TinyAsrNative.nativeDestroyModels(nativeHandle)
+                    nativeHandle = 0L
+                }
+                nativeHandle = TinyAsrNative.nativeCreateModels(asrFile.absolutePath, vadFile.absolutePath)
+                if (nativeHandle == 0L) throw IllegalStateException("TinyASR could not load the installed model")
+                languageIdentifierLoaded = false
+                if (lidFile != null) {
+                    if (!lidFile.isFile ||
+                        TinyAsrNative.nativeLoadLanguageIdentifier(nativeHandle, lidFile.absolutePath, vadFile.absolutePath) == 0L
+                    ) {
+                        throw IllegalStateException("TinyLID could not load the installed language model")
+                    }
+                    languageIdentifierLoaded = true
+                }
+                post { onLoaded(true) }
+            } catch (error: Exception) {
+                post { listener.onError(error.message ?: "Unable to load offline speech models") }
+                post { onLoaded(false) }
+            }
+        }
+    }
+
+    /**
+     * languageCode: one exact TinyASR language code, or null for TinyLID selection.
+     * candidates: installed codes in the selected model pack; never pass a language list to TinyASR itself.
+     */
+    fun start(languageCode: String?, candidates: List<String>) {
+        if (closed) return
+        if (!hasMicrophonePermission()) {
+            post { listener.onError("Microphone permission is required for offline dictation") }
+            return
+        }
+        if (nativeHandle == 0L) {
+            post { listener.onError("Download and install a verified speech model first") }
+            return
+        }
+        if (languageCode == null && (!languageIdentifierLoaded || candidates.isEmpty())) {
+            post { listener.onError("Automatic language selection is unavailable for the installed models") }
+            return
+        }
+        if (languageCode != null && languageCode.isBlank()) return
+
+        stopRequested.set(false)
+        worker.execute {
+            if (closed || stopRequested.get()) return@execute
+            runCapture(languageCode, candidates)
+        }
+    }
+
+    fun stop() {
+        stopRequested.set(true)
+        try {
+            recorder?.stop()
+        } catch (_: IllegalStateException) {
+        }
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        stop()
+        worker.execute {
+            if (nativeHandle != 0L) {
+                TinyAsrNative.nativeDestroyModels(nativeHandle)
+                nativeHandle = 0L
+            }
+            worker.shutdown()
+        }
+    }
+
+    private fun runCapture(languageCode: String?, candidates: List<String>) {
+        var record: AudioRecord? = null
+        var sessionStarted = false
+        try {
+            val sampleRate = 16_000
+            val minimum = AudioRecord.getMinBufferSize(
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            )
+            if (minimum <= 0) throw IllegalStateException("This device cannot initialize 16 kHz microphone capture")
+            val bufferSize = maxOf(minimum, sampleRate / 5 * 2)
+            record = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                bufferSize
+            )
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
+                throw IllegalStateException("Microphone initialization failed")
+            }
+            recorder = record
+            record.startRecording()
+            post { listener.onState("Listening offline") }
+
+            val shorts = ShortArray(3_200) // 200 ms at 16 kHz
+            val preRoll = FloatArray(5 * sampleRate)
+            var preRollSize = 0
+            var selectedLanguage = languageCode
+
+            while (!stopRequested.get()) {
+                val count = record.read(shorts, 0, shorts.size)
+                if (count <= 0) {
+                    if (stopRequested.get()) break
+                    if (count == AudioRecord.ERROR_INVALID_OPERATION || count == AudioRecord.ERROR_BAD_VALUE) {
+                        throw IllegalStateException("Microphone read failed: $count")
+                    }
+                    continue
+                }
+                val chunk = FloatArray(count) { index -> shorts[index] / 32768.0f }
+
+                if (selectedLanguage == null) {
+                    val copyCount = minOf(count, preRoll.size - preRollSize)
+                    System.arraycopy(chunk, 0, preRoll, preRollSize, copyCount)
+                    preRollSize += copyCount
+                    if (preRollSize < preRoll.size) continue
+
+                    selectedLanguage = TinyAsrNative.nativeDetectLanguage(
+                        nativeHandle,
+                        preRoll,
+                        candidates.joinToString(",")
+                    )?.takeIf { it.isNotBlank() }
+                        ?: throw IllegalStateException("TinyLID could not identify a supported language")
+                    post { listener.onState("Detected language: $selectedLanguage") }
+                    if (TinyAsrNative.nativeStartSession(nativeHandle, selectedLanguage) == 0L) {
+                        throw IllegalStateException("TinyASR could not start the selected language session")
+                    }
+                    sessionStarted = true
+                    val preview = TinyAsrNative.nativePushAudio(nativeHandle, preRoll)
+                    if (!preview.isNullOrBlank()) post { listener.onPartial(preview) }
+                } else {
+                    if (!sessionStarted) {
+                        if (TinyAsrNative.nativeStartSession(nativeHandle, selectedLanguage) == 0L) {
+                            throw IllegalStateException("TinyASR could not start the selected language session")
+                        }
+                        sessionStarted = true
+                    }
+                    val preview = TinyAsrNative.nativePushAudio(nativeHandle, chunk)
+                    if (!preview.isNullOrBlank()) post { listener.onPartial(preview) }
+                }
+            }
+
+            if (sessionStarted) {
+                val finalText = TinyAsrNative.nativeFinishSession(nativeHandle).orEmpty()
+                post { listener.onFinal(finalText) }
+            }
+        } catch (error: Exception) {
+            post { listener.onError(error.message ?: "Offline speech recognition failed") }
+        } finally {
+            try {
+                record?.stop()
+            } catch (_: IllegalStateException) {
+            }
+            record?.release()
+            recorder = null
+            post { listener.onState("Dictation stopped") }
+        }
+    }
+
+    private fun hasMicrophonePermission(): Boolean =
+        android.os.Build.VERSION.SDK_INT < 23 ||
+            context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    private fun post(action: () -> Unit) {
+        main.post(action)
+    }
+}
