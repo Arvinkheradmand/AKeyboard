@@ -48,7 +48,7 @@ class AKeyboardService : InputMethodService() {
             }
             override fun onLanguagesAvailable(languageCodes: List<String>) {}
             override fun onError(message: String) {
-                currentInputConnection?.finishComposingText()
+                if (!discardDictationResult && !sensitiveField) currentInputConnection?.finishComposingText()
                 dictationActive = false
                 Toast.makeText(this@AKeyboardService, getString(com.arvinkheradmand.akeyboard.R.string.dictation_error), Toast.LENGTH_LONG).show()
             }
