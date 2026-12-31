@@ -23,6 +23,12 @@ jobs:
         run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
       - name: Configure Android NDK path
         run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Download and verify Noto Color Emoji
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/NotoColorEmoji.ttf" -o app/src/main/assets/fonts/NotoColorEmoji.ttf
+          echo "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44  app/src/main/assets/fonts/NotoColorEmoji.ttf" | sha256sum --check -
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/LICENSE" -o app/src/main/assets/fonts/OFL.txt
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           toolchain: stable
