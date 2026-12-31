@@ -148,18 +148,19 @@ class OfflineSpeechController(
             )
             if (minimum <= 0) throw IllegalStateException("This device cannot initialize 16 kHz microphone capture")
             val bufferSize = maxOf(minimum, sampleRate / 5 * 2)
-            record = AudioRecord(
+            val audioRecord = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 bufferSize
             )
-            if (record.state != AudioRecord.STATE_INITIALIZED) {
+            record = audioRecord
+            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
                 throw IllegalStateException("Microphone initialization failed")
             }
-            recorder = record
-            record.startRecording()
+            recorder = audioRecord
+            audioRecord.startRecording()
             post { listener.onState("Listening offline") }
 
             val shorts = ShortArray(3_200) // 200 ms at 16 kHz
@@ -168,7 +169,7 @@ class OfflineSpeechController(
             var selectedLanguage = languageCode
 
             while (!stopRequested.get()) {
-                val count = record.read(shorts, 0, shorts.size)
+                val count = audioRecord.read(shorts, 0, shorts.size)
                 if (count < 0) {
                     if (stopRequested.get()) break
                     throw IllegalStateException("Microphone read failed: $count")
@@ -182,14 +183,15 @@ class OfflineSpeechController(
                     preRollSize += copyCount
                     if (preRollSize < preRoll.size) continue
 
-                    selectedLanguage = TinyAsrNative.nativeDetectLanguage(
+                    val detectedLanguage = TinyAsrNative.nativeDetectLanguage(
                         nativeHandle,
                         preRoll,
                         candidates.joinToString(",")
                     )?.takeIf { it.isNotBlank() }
                         ?: throw IllegalStateException("TinyLID could not identify a supported language")
-                    post { listener.onState("Detected language: $selectedLanguage") }
-                    if (TinyAsrNative.nativeStartSession(nativeHandle, selectedLanguage) == 0L) {
+                    selectedLanguage = detectedLanguage
+                    post { listener.onState("Detected language: $detectedLanguage") }
+                    if (TinyAsrNative.nativeStartSession(nativeHandle, detectedLanguage) == 0L) {
                         throw IllegalStateException("TinyASR could not start the selected language session")
                     }
                     sessionStarted = true
@@ -197,7 +199,9 @@ class OfflineSpeechController(
                     if (!preview.isNullOrBlank()) post { listener.onPartial(preview) }
                 } else {
                     if (!sessionStarted) {
-                        if (TinyAsrNative.nativeStartSession(nativeHandle, selectedLanguage) == 0L) {
+                        val fixedLanguage = selectedLanguage
+                            ?: throw IllegalStateException("No recognition language was selected")
+                        if (TinyAsrNative.nativeStartSession(nativeHandle, fixedLanguage) == 0L) {
                             throw IllegalStateException("TinyASR could not start the selected language session")
                         }
                         sessionStarted = true
