@@ -29,9 +29,11 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 4 — Complete emoji
 
-- Use current Unicode RGI emoji sequences and localized CLDR annotations.
-- Use Noto Color Emoji under OFL-1.1 with pinned source revision and license.
-- Implement categories, localized search, recents, variants, flags, ZWJ sequences, and skin tones.
+- Load the full CLDR 48.2 emoji annotation repertoire for English, Persian, and Arabic from a pinned immutable revision; preserve each full Unicode sequence.
+- Bundle the pinned Noto Color Emoji font under OFL-1.1 and preserve its license notice.
+- Populate the picker with the annotated Unicode sequence catalog, categories, localized names/keywords, recent history, country/subdivision flags, keycaps, ZWJ sequences, and modifier variants.
+- Support long-press skin-tone selection by inserting/replacing a modifier after the actual modifier-base code point, rather than blindly after the first code point.
+- Implementation status: catalog, localized annotations, rendering font, categories, recents, search and tone selection integrated. Full behavior validation is reserved for Phase 7.
 - Provide safe rendering fallback across Android versions.
 
 ## Phase 5 — Typing features

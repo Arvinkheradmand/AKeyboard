@@ -59,3 +59,13 @@ No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted 
 - License: SIL Open Font License 1.1. The upstream OFL text is downloaded from the same pinned revision and packaged as `Noto-Fonts-OFL.txt`.
 - Fonts are provisioned as local build assets; no network access occurs while the keyboard is running.
 - The Korean, Japanese, and Chinese fonts are separate regional families; the current Chinese profile uses Noto Sans SC. Traditional Chinese region-specific typography remains on Android's system fallback until a dedicated TC font is added.
+
+
+## Unicode CLDR emoji annotations
+
+- Upstream: https://github.com/unicode-org/cldr-json
+- Pinned release: `48.2.0`
+- Pinned source commit: `bb334e8d6250c9363e957e131bf7e6d08ec72f91`
+- Data: full emoji annotations for English, Persian, and Arabic, including localized names and search keywords.
+- License: Unicode License V3. The exact upstream `LICENSE` file is provisioned beside the annotation data as `CLDR-LICENSE.txt`.
+- Annotation data is packaged locally; no network access occurs during keyboard use.

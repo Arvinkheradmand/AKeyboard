@@ -222,7 +222,7 @@ val downloadEmojiAnnotations by tasks.registering {
                     }
                     require(temporary.length() >= minimumBytes) { "Incomplete CLDR file: " + target.name }
                     val prefix = temporary.inputStream().bufferedReader(Charsets.UTF_8).use { it.readLine() }
-                    require(prefix?.contains("annotations") == true) { "Invalid CLDR JSON: " + target.name }
+                    require(prefix?.trim() == "{") { "Invalid CLDR JSON: " + target.name }
                     if (target.exists() && !target.delete()) throw java.io.IOException("Cannot replace " + target.name)
                     if (!temporary.renameTo(target)) throw java.io.IOException("Cannot install " + target.name)
                     return
