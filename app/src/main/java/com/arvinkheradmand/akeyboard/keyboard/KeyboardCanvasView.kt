@@ -141,7 +141,7 @@ class KeyboardCanvasView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawColor(if (dark) 0xFF1C1C1E.toInt() else 0xFFD1D5DB.toInt())
+        canvas.drawColor(if (dark) 0xFF3A3A3C.toInt() else 0xFFD1D3D9.toInt())
         keys.forEach { drawKey(canvas, it) }
     }
 
@@ -172,20 +172,37 @@ class KeyboardCanvasView(
         val key = placed.key
         val isPressed = key == pressed?.key
         val rect = if (isPressed) RectF(placed.rect).apply { inset(1.5f * density, 1.5f * density) } else placed.rect
-        val suggestionCell = key.action is KeyAction.Suggestion
+        val suggestionCell = key.action is KeyAction.Suggestion || key.action == KeyAction.Clipboard
         val fill = when {
             isPressed -> if (dark) 0xFF77777A.toInt() else 0xFFB8BEC8.toInt()
-            key.special -> if (dark) 0xFF48484A.toInt() else 0xFFADB5C0.toInt()
-            else -> if (dark) 0xFF636366.toInt() else 0xFFFAFAFC.toInt()
+            key.special -> if (dark) 0xFF48484A.toInt() else 0xFFADB3BD.toInt()
+            else -> if (dark) 0xFF636366.toInt() else 0xFFFFFFFF.toInt()
         }
         paint.clearShadowLayer()
         paint.color = fill
         paint.style = Paint.Style.FILL
         if (!suggestionCell && !dark && !key.special)
             paint.setShadowLayer(1.15f * density, 0f, 1.4f * density, 0x44000000)
-        if (!suggestionCell) canvas.drawRoundRect(rect, 5.2f * density, 5.2f * density, paint)
+        if (!suggestionCell) canvas.drawRoundRect(rect, 5.5f * density, 5.5f * density, paint)
         paint.clearShadowLayer()
-        paint.color = if (dark) 0xFFF5F5F7.toInt() else 0xFF202124.toInt()
+        if (suggestionCell) {
+            paint.color = if (dark) 0xFFBFC0C5.toInt() else 0xFF55565B.toInt()
+            paint.strokeWidth = 0.75f * density
+            paint.style = Paint.Style.STROKE
+            if (rect.left > 8f * density) {
+                canvas.drawLine(
+                    rect.left - 2.1f * density,
+                    rect.top + 7f * density,
+                    rect.left - 2.1f * density,
+                    rect.bottom - 7f * density,
+                    paint
+                )
+            }
+            paint.style = Paint.Style.FILL
+            paint.color = if (dark) 0xFFF2F2F7.toInt() else 0xFF303036.toInt()
+        } else {
+            paint.color = if (dark) 0xFFF5F5F7.toInt() else 0xFF202124.toInt()
+        }
         paint.textAlign = Paint.Align.CENTER
         val emojiKey = isEmojiLabel(key.label)
         val locale = Locale.forLanguageTag(currentProfile().languageTag)
@@ -198,7 +215,7 @@ class KeyboardCanvasView(
         // Fit complete grapheme strings inside narrow keys without clipping combining
         // marks or shrinking the entire keyboard. Android's text engine shapes each
         // complete run; no code-point-by-code-point drawing is performed.
-        val preferredSize = (if (emojiKey) 23f else 17f) * density * fontScaleFactor
+        val preferredSize = (if (emojiKey) 23f else if (suggestionCell) 14.5f else 17.5f) * density * fontScaleFactor
         val heightLimit = rect.height() * if (emojiKey) 0.48f else 0.43f
         val widthLimit = (rect.width() - 8f * density).coerceAtLeast(1f)
         paint.textSize = min(preferredSize, heightLimit)
@@ -209,7 +226,90 @@ class KeyboardCanvasView(
             }
         }
         val baseline = rect.centerY() - (paint.ascent() + paint.descent()) / 2f
+        if (drawActionGlyph(canvas, key.action, rect, paint.color)) return
         canvas.drawText(key.label, 0, key.label.length, rect.centerX(), baseline, paint)
+    }
+
+    /** Draws the small system-style control symbols as vectors instead of relying on
+     * device-dependent Unicode glyphs. Letter and language labels still use their
+     * script-specific typefaces. */
+    private fun drawActionGlyph(canvas: Canvas, action: KeyAction, rect: RectF, color: Int): Boolean {
+        if (action !is KeyAction.Shift && action !is KeyAction.Delete &&
+            action !is KeyAction.Enter && action !is KeyAction.Language &&
+            action !is KeyAction.Dictation) return false
+
+        val scale = min(rect.width(), rect.height()) / 24f
+        if (scale <= 0f) return false
+        val path = android.graphics.Path()
+        canvas.save()
+        canvas.translate(rect.centerX() - 12f * scale, rect.centerY() - 12f * scale)
+        canvas.scale(scale, scale)
+        paint.color = color
+        paint.strokeWidth = (1.7f * density / scale).coerceAtLeast(0.8f)
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.style = Paint.Style.STROKE
+
+        when (action) {
+            KeyAction.Shift -> {
+                path.moveTo(12f, 3.5f)
+                path.lineTo(3.5f, 12f)
+                path.lineTo(8f, 12f)
+                path.lineTo(8f, 20f)
+                path.lineTo(16f, 20f)
+                path.lineTo(16f, 12f)
+                path.lineTo(20.5f, 12f)
+                path.close()
+                paint.style = Paint.Style.FILL
+                canvas.drawPath(path, paint)
+            }
+            KeyAction.Delete -> {
+                path.moveTo(8f, 4.5f)
+                path.lineTo(21f, 4.5f)
+                path.lineTo(21f, 19.5f)
+                path.lineTo(8f, 19.5f)
+                path.lineTo(2.5f, 12f)
+                path.close()
+                canvas.drawPath(path, paint)
+                canvas.drawLine(11f, 9f, 17f, 15f, paint)
+                canvas.drawLine(17f, 9f, 11f, 15f, paint)
+            }
+            KeyAction.Enter -> {
+                path.moveTo(19.5f, 5f)
+                path.lineTo(19.5f, 12.5f)
+                path.lineTo(4f, 12.5f)
+                path.moveTo(9f, 7.5f)
+                path.lineTo(4f, 12.5f)
+                path.lineTo(9f, 17.5f)
+                canvas.drawPath(path, paint)
+            }
+            KeyAction.Language -> {
+                canvas.drawCircle(12f, 12f, 9f, paint)
+                path.moveTo(3.5f, 12f)
+                path.lineTo(20.5f, 12f)
+                path.moveTo(12f, 3f)
+                path.cubicTo(7f, 7f, 7f, 17f, 12f, 21f)
+                path.moveTo(12f, 3f)
+                path.cubicTo(17f, 7f, 17f, 17f, 12f, 21f)
+                canvas.drawPath(path, paint)
+            }
+            KeyAction.Dictation -> {
+                canvas.drawRoundRect(8f, 3f, 16f, 15f, 4f, 4f, paint)
+                path.moveTo(5.5f, 11f)
+                path.cubicTo(5.5f, 20f, 18.5f, 20f, 18.5f, 11f)
+                path.moveTo(12f, 18f)
+                path.lineTo(12f, 21f)
+                path.moveTo(8.5f, 21f)
+                path.lineTo(15.5f, 21f)
+                canvas.drawPath(path, paint)
+            }
+            else -> Unit
+        }
+        canvas.restore()
+        paint.style = Paint.Style.FILL
+        paint.strokeCap = Paint.Cap.BUTT
+        paint.strokeJoin = Paint.Join.MITER
+        return true
     }
 
     private fun rebuild() {
@@ -218,20 +318,38 @@ class KeyboardCanvasView(
         val gap = 4.2f * density
         val side = 3f * density
         val rows = buildRows()
+        if (rows.isEmpty()) return
         val rowGap = 7.5f * density
-        val rowHeight = (height - side * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f) / rows.size
+        val suggestionStrip = !emoji && !symbols &&
+            rows.first().all { it.action is KeyAction.Suggestion || it.action == KeyAction.Clipboard }
+        // iOS keeps the prediction strip visibly shorter than the four typing rows.
+        val suggestionHeightFactor = if (suggestionStrip) 0.72f else 1f
+        val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
+        val totalHeightUnits = normalRowUnits + if (suggestionStrip) suggestionHeightFactor else 0f
+        val availableHeight = (height - side * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
+        val normalRowHeight = availableHeight / totalHeightUnits.coerceAtLeast(1f)
+        val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
+        val contentWidth = if (oneHanded) width * 0.78f else width.toFloat()
+
         rows.forEachIndexed { rowIndex, row ->
-            val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
-            val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
-            val split = KeyboardPreferences.splitEnabled(context) && row.size >= 6
+            val isSuggestionRow = suggestionStrip && rowIndex == 0
+            val rowHeight = if (isSuggestionRow) normalRowHeight * suggestionHeightFactor else normalRowHeight
+            val keyboardRowIndex = rowIndex - if (suggestionStrip) 1 else 0
+            val split = KeyboardPreferences.splitEnabled(context) && row.size >= 6 && !isSuggestionRow
             val centerGap = if (split) 16f * density else 0f
-            val contentWidth = if (oneHanded) width * 0.78f else width.toFloat()
-            val available = contentWidth - side * 2 - gap * (row.size - 1) - centerGap
-            var x = (width - contentWidth) / 2f + side
+            // The middle letter row is indented by half a key, as on the iPhone layout.
+            val staggerInset = if (!isSuggestionRow && !emoji && !symbols && keyboardRowIndex == 1) {
+                contentWidth * 0.045f
+            } else 0f
+            val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
+            val available = contentWidth - side * 2 - staggerInset * 2 -
+                gap * (row.size - 1) - centerGap
+            var x = (width - contentWidth) / 2f + side + staggerInset
+            val top = side + rowIndex * (normalRowHeight + rowGap) -
+                if (suggestionStrip && rowIndex > 0) normalRowHeight * (1f - suggestionHeightFactor) else 0f
             row.forEachIndexed { keyIndex, key ->
                 if (split && keyIndex == row.size / 2) x += centerGap
                 val keyWidth = available * key.weight / totalWeight
-                val top = side + rowIndex * (rowHeight + rowGap)
                 keys.add(PlacedKey(key, RectF(x, top, x + keyWidth, top + rowHeight)))
                 x += keyWidth + gap
             }
@@ -350,11 +468,17 @@ class KeyboardCanvasView(
         )
         if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
         bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
-        val suggestionItems = (if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()) +
-            (if (clipboardEnabled) listOf("📋") else emptyList())
-        val suggestionRow = suggestionItems.map { value ->
-            if (value == "📋") Key(value, KeyAction.Clipboard, 0.9f, true)
-            else Key(value, KeyAction.Suggestion(value), 1f, false)
+        val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
+        val suggestionRow = if (visibleSuggestions.isEmpty() && clipboardEnabled) {
+            listOf(
+                Key("", KeyAction.Suggestion(""), 1f),
+                Key("", KeyAction.Suggestion(""), 1f),
+                Key("", KeyAction.Suggestion(""), 1f),
+                Key("📋", KeyAction.Clipboard, 0.72f, false)
+            )
+        } else {
+            visibleSuggestions.map { value -> Key(value, KeyAction.Suggestion(value), 1f, false) } +
+                (if (clipboardEnabled) listOf(Key("📋", KeyAction.Clipboard, 0.72f, false)) else emptyList())
         }
         return (if (suggestionRow.isNotEmpty()) listOf(suggestionRow) else emptyList()) + listOf(
             first, second, if (rtl) third.reversed() else third,
@@ -413,6 +537,7 @@ class KeyboardCanvasView(
                     return true
                 }
                 if (target != null && previous?.key == target.key) {
+                    if (target.key.action is KeyAction.Suggestion && target.key.label.isBlank()) return true
                     val held = event.eventTime - downAt
                     if (held >= 500L && target.key.action is KeyAction.Text && isEmojiLabel(target.key.label)) {
                         showSkinTonePicker(target.key.label, target.rect)
