@@ -146,7 +146,9 @@ class KeyboardCanvasView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressed = keys.firstOrNull { it.rect.contains(event.x, event.y) }
-                if (pressed != null) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                if (pressed != null && KeyboardPreferences.hapticsEnabled(context)) {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                }
                 invalidate()
                 return true
             }
