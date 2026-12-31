@@ -21,9 +21,11 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 3 — Professional typography and rendering
 
-- Use Vazirmatn for Persian and suitable script-aware fonts for Arabic, Urdu, Hindi, Bengali, Thai, Korean, Japanese, Chinese, and other supported scripts.
-- Preserve shaping, combining marks, diacritics, and grapheme clusters; prevent split or missing glyphs.
-- Adapt key sizes, spacing, rows, and toolbar density to width, height, orientation, insets, font scale, and tablet/one-handed/split modes.
+- Use Vazirmatn for Persian and bundled Noto families for Arabic, Urdu, Devanagari, Bengali, Thai, Tamil, Korean, Japanese, Simplified Chinese, Hebrew, Armenian, and Georgian; retain Android fallback for other scripts.
+- Resolve fonts by language/script lazily and cache Typeface instances; use locale-aware Canvas text paint for script shaping and diacritics.
+- Preserve combining marks and grapheme clusters; never split a multi-code-point key label during drawing or insertion.
+- Implementation status: script-aware font assets, resolver, and rendering integration complete. Automated and device validation remains in Phase 7.
+- Adaptive geometry across font scale, insets, tablet, one-handed, and split modes remains tracked for the later responsive-layout implementation.
 
 ## Phase 4 — Complete emoji
 

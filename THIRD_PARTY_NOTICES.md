@@ -49,3 +49,13 @@ No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted 
 - Files: Regular, Medium, and Bold TTF variants.
 - License: SIL Open Font License 1.1; the exact upstream `OFL.txt` is packaged beside the font files.
 - Used for Persian and Arabic-script keyboard labels and app UI. Other scripts currently use Android's system font fallback pending their dedicated font and shaping verification.
+
+
+## Noto script fonts
+
+- Upstream: https://github.com/google/fonts
+- Pinned source revision: `d50d12f162efc7bde4ce60f64b03949c56c9f317`
+- Bundled families: Noto Sans Arabic, Noto Nastaliq Urdu, Noto Sans Devanagari, Bengali, Thai, Tamil, Korean, Japanese, Simplified Chinese, Hebrew, Armenian, and Georgian.
+- License: SIL Open Font License 1.1. The upstream OFL text is downloaded from the same pinned revision and packaged as `Noto-Fonts-OFL.txt`.
+- Fonts are provisioned as local build assets; no network access occurs while the keyboard is running.
+- The Korean, Japanese, and Chinese fonts are separate regional families; the current Chinese profile uses Noto Sans SC. Traditional Chinese region-specific typography remains on Android's system fallback until a dedicated TC font is added.

@@ -101,7 +101,7 @@ val downloadVazirmatnFonts by tasks.registering {
                     if (attempt < 3) Thread.sleep(1000L * (attempt + 1))
                 }
             }
-            throw GradleException("Unable to provision pinned Vazirmatn asset " + destination.name, failure)
+            throw GradleException("Unable to provision pinned font asset " + destination.name, failure)
         }
 
         fontNames.forEach { name ->
@@ -111,6 +111,83 @@ val downloadVazirmatnFonts by tasks.registering {
     }
 }
 
+val downloadScriptFonts by tasks.registering {
+    // Google Fonts source is pinned to an immutable commit. These are variable
+    // TrueType fonts, retained as TTF files so Android API 21 can load them.
+    val revision = "d50d12f162efc7bde4ce60f64b03949c56c9f317"
+    val definitions = mapOf(
+        "NotoSansArabic.ttf" to "ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf",
+        "NotoNastaliqUrdu.ttf" to "ofl/notonastaliqurdu/NotoNastaliqUrdu[wght].ttf",
+        "NotoSansDevanagari.ttf" to "ofl/notosansdevanagari/NotoSansDevanagari[wdth,wght].ttf",
+        "NotoSansBengali.ttf" to "ofl/notosansbengali/NotoSansBengali[wdth,wght].ttf",
+        "NotoSansThai.ttf" to "ofl/notosansthai/NotoSansThai[wdth,wght].ttf",
+        "NotoSansTamil.ttf" to "ofl/notosanstamil/NotoSansTamil[wdth,wght].ttf",
+        "NotoSansKR.ttf" to "ofl/notosanskr/NotoSansKR[wght].ttf",
+        "NotoSansJP.ttf" to "ofl/notosansjp/NotoSansJP[wght].ttf",
+        "NotoSansSC.ttf" to "ofl/notosanssc/NotoSansSC[wght].ttf",
+        "NotoSansHebrew.ttf" to "ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf",
+        "NotoSansArmenian.ttf" to "ofl/notosansarmenian/NotoSansArmenian[wdth,wght].ttf",
+        "NotoSansGeorgian.ttf" to "ofl/notosansgeorgian/NotoSansGeorgian[wdth,wght].ttf"
+    )
+    val fontDirectory = file("src/main/assets/fonts")
+    val fontOutputs = definitions.keys.map { file("src/main/assets/fonts/$it") }
+    val licenseFile = file("src/main/assets/fonts/Noto-Fonts-OFL.txt")
+    outputs.files(fontOutputs + licenseFile)
+    outputs.upToDateWhen {
+        fontOutputs.all { it.isFile && it.length() > 1024L } &&
+            licenseFile.isFile && licenseFile.length() > 1000L
+    }
+
+    doLast {
+        fontDirectory.mkdirs()
+        fun validFont(target: File): Boolean {
+            if (!target.isFile || target.length() < 1024L) return false
+            val header = target.inputStream().use { it.readNBytes(4) }
+            return header.contentEquals(byteArrayOf(0, 1, 0, 0)) ||
+                header.toString(Charsets.US_ASCII) == "OTTO" ||
+                header.toString(Charsets.US_ASCII) == "true"
+        }
+        fun fetch(url: String, target: File, isFont: Boolean) {
+            if ((isFont && validFont(target)) ||
+                (!isFont && target.isFile && target.length() > 1000L)) return
+            val temporary = File(target.parentFile, target.name + ".part")
+            var failure: Exception? = null
+            repeat(4) { attempt ->
+                try {
+                    val connection = java.net.URL(url).openConnection().apply {
+                        connectTimeout = 20_000
+                        readTimeout = 90_000
+                        setRequestProperty("User-Agent", "AKeyboard-font-provisioner/1.0")
+                    }
+                    connection.getInputStream().use { input ->
+                        temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                    }
+                    require(if (isFont) validFont(temporary) else temporary.length() > 1000L) {
+                        "Invalid downloaded font asset: " + target.name
+                    }
+                    if (target.exists() && !target.delete()) {
+                        throw java.io.IOException("Cannot replace " + target.absolutePath)
+                    }
+                    if (!temporary.renameTo(target)) {
+                        throw java.io.IOException("Cannot install " + target.absolutePath)
+                    }
+                    return
+                } catch (error: Exception) {
+                    failure = error
+                    temporary.delete()
+                    if (attempt < 3) Thread.sleep(1500L * (attempt + 1))
+                }
+            }
+            throw GradleException("Unable to provision pinned Noto font " + target.name, failure)
+        }
+
+        definitions.forEach { (name, path) ->
+            fetch("https://raw.githubusercontent.com/google/fonts/$revision/$path", file("src/main/assets/fonts/$name"), true)
+        }
+        fetch("https://raw.githubusercontent.com/google/fonts/$revision/ofl/notosansarabic/OFL.txt", licenseFile, false)
+    }
+}
+
 tasks.named("preBuild").configure {
-    dependsOn(importKeyboardLayouts, downloadVazirmatnFonts)
+    dependsOn(importKeyboardLayouts, downloadVazirmatnFonts, downloadScriptFonts)
 }
