@@ -48,6 +48,17 @@ cargo ndk --platform 21 -t arm64-v8a -t armeabi-v7a -t x86_64 -o app/src/main/jn
 
 The native dependency is pinned to TinyASR commit `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`.
 
+## Download the pinned emoji font
+
+The Android CI workflow downloads Noto Color Emoji from the pinned upstream commit, verifies its SHA-256, and places the font and OFL license under app assets. To reproduce that locally:
+
+```bash
+mkdir -p app/src/main/assets/fonts
+curl -fL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/2D/fonts/NotoColorEmoji.ttf" -o app/src/main/assets/fonts/NotoColorEmoji.ttf
+echo "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44  app/src/main/assets/fonts/NotoColorEmoji.ttf" | sha256sum --check -
+curl -fL --retry 3 "https://raw.githubusercontent.com/googlefonts/noto-emoji/e20cbc2bbec1926686be9f9bee7d1d2cfa1fea0e/LICENSE" -o app/src/main/assets/fonts/OFL.txt
+```
+
 ## Build and test the Android app
 
 Use Gradle 9.9.3:
