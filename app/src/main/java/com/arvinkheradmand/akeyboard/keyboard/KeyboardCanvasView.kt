@@ -16,6 +16,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import com.arvinkheradmand.akeyboard.emoji.EmojiCatalog
 import kotlin.math.min
+import java.util.Locale
 
 class KeyboardCanvasView(
     context: Context,
@@ -47,6 +48,7 @@ class KeyboardCanvasView(
         isFocusable = true
         isFocusableInTouchMode = true
         updateTheme()
+        KeyboardLayoutRepository.validateLanguageProfiles(context)
     }
 
     fun setDictationEnabled(enabled: Boolean) {
@@ -178,37 +180,46 @@ class KeyboardCanvasView(
         }
     }
 
-    private fun digit(value: Int): String = when (language) {
-        "fa" -> (0x06F0 + value).toChar().toString()
-        "ar" -> (0x0660 + value).toChar().toString()
-        else -> value.toString()
-    }
+    private fun currentProfile(): KeyboardLanguageProfile =
+        KeyboardLanguageCatalog.find(language) ?: KeyboardLanguageCatalog.find("en")!!
 
-    private fun commaLabel() = if (language == "en") "," else "،"
-    private fun questionLabel() = if (language == "en") "?" else "؟"
-    private fun spaceLabel() = when (language) {
-        "fa" -> "فاصله"
-        "ar" -> "مسافة"
-        else -> "space"
+    private fun currentLayout(): KeyboardLayoutRepository.Layout =
+        KeyboardLayoutRepository.find(context, currentProfile().layoutId)
+            ?: throw IllegalStateException("Missing keyboard layout for profile: ${currentProfile().id}")
+
+    private fun digit(value: Int): String =
+        currentProfile().digits.getOrNull(value)?.toString() ?: value.toString()
+
+    private fun commaLabel() = currentProfile().comma
+    private fun questionLabel() = currentProfile().question
+    private fun spaceLabel() = currentProfile().spaceLabel
+
+    /** Converts the selected upstream layout into the actual rows rendered and typed by the IME. */
+    private fun layoutCharacterRows(): List<List<Key>> {
+        val profile = currentProfile()
+        val layout = currentLayout()
+        val locale = Locale.forLanguageTag(profile.languageTag)
+        return layout.rows.map { sourceRow ->
+            val row = sourceRow.map { sourceKey ->
+                val base = sourceKey.label
+                val selected = if (shifted && sourceKey.alternateLabel != null) {
+                    sourceKey.alternateLabel
+                } else base
+                val output = if (shifted) selected.uppercase(locale) else selected
+                Key(output, KeyAction.Text(output))
+            }
+            if (layout.isRtl) row.reversed() else row
+        }
     }
 
     private fun buildRows(): List<List<Key>> {
         if (emoji && emojiSearchMode) {
             val queryLabel = if (emojiSearchQuery.isEmpty()) "⌕" else "⌕ " + emojiSearchQuery.take(14)
             val queryRow = listOf(Key(queryLabel, KeyAction.EmojiSearch, 1f, true))
-            val results = EmojiCatalog.search(emojiSearchQuery, language).filterNot { it in blockedEmoji }.take(8)
+            val results = EmojiCatalog.search(emojiSearchQuery, currentProfile().languageTag).filterNot { it in blockedEmoji }.take(8)
             val resultRow = if (results.isEmpty()) listOf(Key("—", KeyAction.EmojiSearch, 1f, true))
                 else results.map { Key(it, KeyAction.EmojiInsert(it)) }
-            val alphaRows = when (language) {
-                "fa" -> listOf("ض ص ث ق ف غ ع ه خ ح ج چ", "ش س ی ب ل ا ت ن م ک گ", "ظ ط ز ر ذ د پ و")
-                "ar" -> listOf("ض ص ث ق ف غ ع ه خ ح ج", "ش س ي ب ل ا ت ن م ك", "ظ ط ز ر ذ د و")
-                else -> listOf("q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m")
-            }
-            val rtlSearch = language == "fa" || language == "ar"
-            val searchRows = alphaRows.map { line ->
-                val row = line.split(" ").map { Key(it, KeyAction.Text(it)) }
-                if (rtlSearch) row.reversed() else row
-            }
+            val searchRows = layoutCharacterRows().take(3)
             val bottom = listOf(
                 Key("ABC", KeyAction.EmojiSearch, 1.1f, true),
                 Key("🌐", KeyAction.Language, 0.9f, true),
@@ -216,7 +227,7 @@ class KeyboardCanvasView(
                 Key("⌫", KeyAction.Delete, 1f, true),
                 Key("✓", KeyAction.Enter, 1f, true)
             )
-            return listOf(queryRow, resultRow) + searchRows + listOf(bottom)
+            return listOf(queryRow, resultRow) + searchRows + listOf(if (currentLayout().isRtl) bottom.reversed() else bottom)
         }
         if (emoji) {
             val categoryRow = EmojiCatalog.categories.mapIndexed { index, category ->
@@ -234,7 +245,7 @@ class KeyboardCanvasView(
                 Key("⌫", KeyAction.Delete, 1.1f, true),
                 Key("↵", KeyAction.Enter, 1.1f, true)
             )
-            return listOf(categoryRow) + emojiRows + listOf(bottom)
+            return listOf(categoryRow) + emojiRows + listOf(if (currentLayout().isRtl) bottom.reversed() else bottom)
         }
         if (symbols) {
             val digitRow = (0..9).map { n -> Key(digit(n), KeyAction.Text(digit(n))) }
@@ -249,26 +260,24 @@ class KeyboardCanvasView(
             )
             if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
             bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
+            val punctuationRow = punctuation.map { Key(it, KeyAction.Text(it)) }
+            val modifierRow = listOf(Key("=<", KeyAction.Letters, 1.3f, true)) +
+                listOf("*", 34.toChar().toString(), "'", ":", ";", "/", questionLabel()).map { Key(it, KeyAction.Text(it)) } +
+                Key("⌫", KeyAction.Delete, 1.3f, true)
+            val rtl = currentLayout().isRtl
             return listOf(
                 digitRow,
-                punctuation.map { Key(it, KeyAction.Text(it)) },
-                listOf(Key("=\\<", KeyAction.Letters, 1.3f, true)) +
-                    listOf("*", "\"", "'", ":", ";", "/", questionLabel()).map { Key(it, KeyAction.Text(it)) } +
-                    Key("⌫", KeyAction.Delete, 1.3f, true),
-                bottom
+                if (rtl) punctuationRow.reversed() else punctuationRow,
+                if (rtl) modifierRow.reversed() else modifierRow,
+                if (rtl) bottom.reversed() else bottom
             )
         }
-        val rows = when (language) {
-            "fa" -> listOf("ض ص ث ق ف غ ع ه خ ح ج چ", "ش س ی ب ل ا ت ن م ک گ", "ظ ط ز ر ذ د پ و")
-            "ar" -> listOf("ض ص ث ق ف غ ع ه خ ح ج", "ش س ي ب ل ا ت ن م ك", "ظ ط ز ر ذ د و")
-            else -> listOf("q w e r t y u i o p", "a s d f g h j k l", "z x c v b n m")
-        }
-        val rtl = language == "fa" || language == "ar"
-        fun letters(line: String): List<Key> = line.split(" ").map {
-            Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it))
-        }.let { if (rtl) it.reversed() else it }
+        val rows = layoutCharacterRows()
+        val rtl = currentLayout().isRtl
+        val first = rows.getOrNull(0).orEmpty()
+        val second = rows.getOrNull(1).orEmpty()
         val third = listOf(Key("⇧", KeyAction.Shift, 1.35f, true)) +
-            rows[2].split(" ").map { Key(if (shifted && language == "en") it.uppercase() else it, KeyAction.Text(it)) } +
+            rows.getOrNull(2).orEmpty() +
             Key("⌫", KeyAction.Delete, 1.35f, true)
         val bottom = mutableListOf(
             Key("123", KeyAction.Symbols, 1.25f, true),
@@ -280,7 +289,12 @@ class KeyboardCanvasView(
         )
         if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
         bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
-        return listOf(letters(rows[0]), letters(rows[1]), if (rtl) third.reversed() else third, if (rtl) bottom.reversed() else bottom)
+        return listOf(
+            first,
+            second,
+            if (rtl) third.reversed() else third,
+            if (rtl) bottom.reversed() else bottom
+        )
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

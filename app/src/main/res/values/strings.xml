@@ -52,4 +52,13 @@
     <string name="megabytes_unit">MB</string>
     <string name="download_pausing">Pausing download…</string>
     <string name="dictation_error">Offline dictation could not complete. Check the microphone permission and installed models.</string>
+
+    <string name="manage_keyboard_languages">Manage keyboard languages</string>
+    <string name="language_search_hint">Search by language name or code</string>
+    <string name="language_no_results">No matching languages</string>
+    <string name="language_active_toggle">Enable %1$s</string>
+    <string name="language_keep_one">Keep at least one active keyboard language.</string>
+    <string name="language_current">Current</string>
+    <string name="language_use">Use</string>
+    <string name="active_language_count">%1$d active</string>
 </resources>

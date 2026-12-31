@@ -14,8 +14,7 @@ import java.io.File
 
 class AKeyboardService : InputMethodService() {
     private var keyboardView: KeyboardCanvasView? = null
-    private val languages = listOf("en", "fa", "ar")
-    private var languageIndex = 0
+    private var currentLanguage = "en"
     private var symbols = false
     private var emoji = false
     private var emojiSearchMode = false
@@ -28,8 +27,7 @@ class AKeyboardService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        val saved = KeyboardPreferences.language(this)
-        languageIndex = languages.indexOf(saved).takeIf { it >= 0 } ?: 0
+        currentLanguage = KeyboardPreferences.language(this)
         speechController = OfflineSpeechController(this, object : OfflineSpeechController.Listener {
             override fun onState(message: String) {
                 if (message == "Listening offline")
@@ -58,7 +56,7 @@ class AKeyboardService : InputMethodService() {
     override fun onCreateInputView(): View {
         keyboardView = KeyboardCanvasView(this) { action -> handle(action) }.also { view ->
             view.setDictationEnabled(!sensitiveField)
-            view.setState(languages[languageIndex], symbols, emoji, shifted)
+            view.setState(currentLanguage, symbols, emoji, shifted)
         }
         return keyboardView!!
     }
@@ -71,7 +69,7 @@ class AKeyboardService : InputMethodService() {
             speechController?.stop()
             dictationActive = false
         }
-        languageIndex = languages.indexOf(KeyboardPreferences.language(this)).takeIf { it >= 0 } ?: languageIndex
+        currentLanguage = KeyboardPreferences.language(this)
         symbols = false
         emoji = false
         emojiSearchMode = false
@@ -79,7 +77,7 @@ class AKeyboardService : InputMethodService() {
         shifted = false
         keyboardView?.setEmojiSearchMode(false)
         keyboardView?.setDictationEnabled(!sensitiveField)
-        keyboardView?.setState(languages[languageIndex], symbols, emoji, shifted)
+        keyboardView?.setState(currentLanguage, symbols, emoji, shifted)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -118,8 +116,7 @@ class AKeyboardService : InputMethodService() {
                     keyboardView?.setEmojiSearchQuery(emojiSearchQuery)
                     return
                 }
-                val value = if (shifted && languages[languageIndex] == "en") action.value.uppercase() else action.value
-                connection.commitText(value, 1)
+                connection.commitText(action.value, 1)
                 if (emoji && (action.value.any { Character.isSurrogate(it) } || action.value.contains('\uFE0F')))
                     KeyboardPreferences.recordEmoji(this, action.value)
                 if (shifted) shifted = false
@@ -161,8 +158,7 @@ class AKeyboardService : InputMethodService() {
             }
             KeyAction.Shift -> shifted = !shifted
             KeyAction.Language -> {
-                languageIndex = (languageIndex + 1) % languages.size
-                KeyboardPreferences.setLanguage(this, languages[languageIndex])
+                currentLanguage = KeyboardPreferences.nextLanguage(this)
                 if (!emojiSearchMode) emoji = false
             }
             KeyAction.Symbols -> { symbols = !symbols; emoji = false }
@@ -183,7 +179,7 @@ class AKeyboardService : InputMethodService() {
             is KeyAction.EmojiCategory -> keyboardView?.setEmojiCategory(action.index)
             is KeyAction.EmojiPage -> keyboardView?.moveEmojiPage(action.delta)
         }
-        keyboardView?.setState(languages[languageIndex], symbols, emoji, shifted)
+        keyboardView?.setState(currentLanguage, symbols, emoji, shifted)
         if (emojiSearchMode) keyboardView?.setEmojiSearchQuery(emojiSearchQuery)
     }
 
@@ -208,7 +204,7 @@ class AKeyboardService : InputMethodService() {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.dictation_permission_required), Toast.LENGTH_LONG).show()
             return
         }
-        val language = languages[languageIndex]
+        val language = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
         val pack = TinyAsrCatalog.packForLanguage(language)
         if (pack == null) {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_model_not_available), Toast.LENGTH_LONG).show()

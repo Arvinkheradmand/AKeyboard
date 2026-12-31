@@ -13,10 +13,11 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 2 — Real language support
 
-- Build an explicit registry for all 75 requested languages and variants, with native names and suitable identifiers/icons.
-- Connect every language to a real layout; do not silently show QWERTY for an unsupported script.
-- Implement per-language key order, punctuation, digits, direction, alternate characters, and symbol layers.
-- Add language search, favourites, multiple enabled layouts, and predictable quick switching.
+- Add an explicit 75-profile language/layout registry with native names, BCP-47 tags, suitable flags or neutral script icons, and one distinct pinned upstream layout per profile.
+- Render the selected upstream layout as the actual keyboard input rows; do not silently substitute QWERTY when a profile's layout is missing.
+- Apply per-profile key order, case alternatives, punctuation, digit glyphs, space labels, and RTL/LTR row direction.
+- Add searchable language management, persistent multiple active profiles, and globe-key cycling through the active order.
+- Implementation status: code complete; validation remains in Phase 7.
 
 ## Phase 3 — Professional typography and rendering
 

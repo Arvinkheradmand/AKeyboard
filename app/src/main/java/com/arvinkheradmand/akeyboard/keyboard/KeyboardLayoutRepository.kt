@@ -57,6 +57,15 @@ internal object KeyboardLayoutRepository {
 
     fun find(context: Context, id: String): Layout? = all(context).firstOrNull { it.id == id }
 
+    fun validateLanguageProfiles(context: Context) {
+        val available = all(context).map { it.id }.toHashSet()
+        val missing = KeyboardLanguageCatalog.all.filter { it.layoutId !in available }
+        require(missing.isEmpty()) {
+            "Language profiles reference missing layouts: " + missing.joinToString { it.id + " -> " + it.layoutId }
+        }
+    }
+
+
     // Kept independently parseable for focused parser tests and future import tooling.
     internal fun parse(json: String): List<Layout> =
         parseInternal(json, requirePinnedPack = false)

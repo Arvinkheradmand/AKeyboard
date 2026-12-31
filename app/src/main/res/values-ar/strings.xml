@@ -52,4 +52,13 @@
     <string name="megabytes_unit">ميغابايت</string>
     <string name="download_pausing">جارٍ إيقاف التنزيل…</string>
     <string name="dictation_error">تعذّر إكمال الإملاء دون اتصال. تحقّق من إذن الميكروفون والنماذج المثبّتة.</string>
+
+    <string name="manage_keyboard_languages">إدارة لغات لوحة المفاتيح</string>
+    <string name="language_search_hint">ابحث باسم اللغة أو رمزها</string>
+    <string name="language_no_results">لا توجد لغات مطابقة</string>
+    <string name="language_active_toggle">تفعيل %1$s</string>
+    <string name="language_keep_one">يجب إبقاء لغة واحدة على الأقل مفعّلة.</string>
+    <string name="language_current">الحالية</string>
+    <string name="language_use">استخدام</string>
+    <string name="active_language_count">%1$d لغات نشطة</string>
 </resources>

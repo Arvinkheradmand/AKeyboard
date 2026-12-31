@@ -52,4 +52,13 @@
     <string name="megabytes_unit">مگابایت</string>
     <string name="download_pausing">در حال توقف دانلود…</string>
     <string name="dictation_error">تشخیص گفتار آفلاین کامل نشد. مجوز میکروفون و مدل‌های نصب‌شده را بررسی کنید.</string>
+
+    <string name="manage_keyboard_languages">مدیریت زبان‌های صفحه‌کلید</string>
+    <string name="language_search_hint">جست‌وجو با نام زبان یا کد آن</string>
+    <string name="language_no_results">زبانی پیدا نشد</string>
+    <string name="language_active_toggle">فعال‌کردن %1$s</string>
+    <string name="language_keep_one">حداقل یک زبان صفحه‌کلید باید فعال بماند.</string>
+    <string name="language_current">فعلی</string>
+    <string name="language_use">انتخاب</string>
+    <string name="active_language_count">%1$d زبان فعال</string>
 </resources>

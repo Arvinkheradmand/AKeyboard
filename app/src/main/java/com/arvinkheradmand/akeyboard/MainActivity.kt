@@ -2,6 +2,7 @@ package com.arvinkheradmand.akeyboard
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,14 +17,19 @@ import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.widget.Toast
 import com.arvinkheradmand.akeyboard.keyboard.KeyboardPreferences
+import com.arvinkheradmand.akeyboard.keyboard.KeyboardLanguageCatalog
 import com.arvinkheradmand.akeyboard.models.DownloadCancelledException
 import com.arvinkheradmand.akeyboard.models.DownloadControl
 import com.arvinkheradmand.akeyboard.models.DownloadPausedException
@@ -142,23 +148,9 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(10))
         }
         preferences.addView(languageStatus)
-        val languageRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        listOf("en" to getString(R.string.language_english), "fa" to getString(R.string.language_persian),
-            "ar" to getString(R.string.language_arabic)).forEach { (code, title) ->
-            val button = Button(this).apply {
-                text = title
-                isAllCaps = false
-                setOnClickListener {
-                    KeyboardPreferences.setLanguage(this@MainActivity, code)
-                    refreshStatus()
-                }
-            }
-            languageRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
-        }
-        preferences.addView(languageRow)
+        preferences.addView(actionButton(getString(R.string.manage_keyboard_languages)) {
+            showKeyboardLanguagePicker()
+        })
 
         val appLanguageSection = section(getString(R.string.app_language_title))
         val appLanguageRow = LinearLayout(this).apply {
@@ -225,6 +217,116 @@ class MainActivity : Activity() {
         })
         refreshStatus()
         setContentView(scroll)
+    }
+
+    private fun showKeyboardLanguagePicker() {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(8))
+        }
+        val search = EditText(this).apply {
+            hint = getString(R.string.language_search_hint)
+            singleLine = true
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(rows)
+        content.addView(search, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+        ))
+        val availableHeightDp = (resources.displayMetrics.heightPixels /
+            resources.displayMetrics.density * 0.58f).toInt().coerceIn(180, 480)
+        content.addView(scroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(availableHeightDp)
+        ))
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.manage_keyboard_languages)
+            .setView(content)
+            .setPositiveButton(android.R.string.ok, null)
+            .create()
+
+        fun render(query: String) {
+            rows.removeAllViews()
+            val active = KeyboardPreferences.activeLanguages(this)
+            val matches = KeyboardLanguageCatalog.search(query)
+            if (matches.isEmpty()) {
+                rows.addView(TextView(this).apply {
+                    text = getString(R.string.language_no_results)
+                    setTextColor(Color.rgb(95, 103, 116))
+                    setPadding(dp(8), dp(18), dp(8), dp(18))
+                })
+                return
+            }
+            matches.forEach { profile ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(5), 0, dp(5))
+                }
+                val enabled = CheckBox(this).apply {
+                    isChecked = profile.id in active
+                    contentDescription = getString(R.string.language_active_toggle, profile.nativeName)
+                    setOnCheckedChangeListener { _, checked ->
+                        val latest = KeyboardPreferences.activeLanguages(this@MainActivity).toMutableList()
+                        if (checked) {
+                            if (profile.id !in latest) latest.add(profile.id)
+                        } else {
+                            if (latest.size == 1) {
+                                isChecked = true
+                                Toast.makeText(this@MainActivity, R.string.language_keep_one, Toast.LENGTH_SHORT).show()
+                                return@setOnCheckedChangeListener
+                            }
+                            latest.remove(profile.id)
+                        }
+                        KeyboardPreferences.setActiveLanguages(this@MainActivity, latest)
+                        refreshStatus()
+                        render(search.text?.toString().orEmpty())
+                    }
+                }
+                val title = TextView(this).apply {
+                    text = profile.icon + "  " + profile.nativeName + "\n" + profile.layoutId
+                    setTextColor(Color.rgb(39, 47, 60))
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    setPadding(dp(4), dp(5), dp(4), dp(5))
+                }
+                val use = Button(this).apply {
+                    text = if (KeyboardPreferences.language(this@MainActivity) == profile.id)
+                        getString(R.string.language_current) else getString(R.string.language_use)
+                    isAllCaps = false
+                    setOnClickListener {
+                        if (profile.id !in KeyboardPreferences.activeLanguages(this@MainActivity)) {
+                            KeyboardPreferences.setActiveLanguages(
+                                this@MainActivity,
+                                KeyboardPreferences.activeLanguages(this@MainActivity) + profile.id
+                            )
+                        }
+                        KeyboardPreferences.setLanguage(this@MainActivity, profile.id)
+                        refreshStatus()
+                        render(search.text?.toString().orEmpty())
+                    }
+                }
+                row.addView(enabled, LinearLayout.LayoutParams(dp(42), dp(48)))
+                row.addView(title, LinearLayout.LayoutParams(0, dp(58), 1f))
+                row.addView(use, LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(44)
+                ))
+                rows.addView(row)
+                rows.addView(View(this).apply { setBackgroundColor(0xFFE9ECF1.toInt()) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+            }
+        }
+
+        render("")
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(text: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(text: CharSequence?, start: Int, before: Int, count: Int) {
+                render(text?.toString().orEmpty())
+            }
+            override fun afterTextChanged(editable: Editable?) = Unit
+        })
+        dialog.show()
     }
 
     private fun addModelRow(parent: LinearLayout, model: ModelPackage) {
@@ -445,14 +547,12 @@ class MainActivity : Activity() {
     private fun refreshStatus() {
         val enabled = isKeyboardEnabled()
         status.text = getString(if (enabled) R.string.keyboard_enabled else R.string.keyboard_not_enabled)
+        val selectedProfile = KeyboardLanguageCatalog.find(KeyboardPreferences.language(this))
+            ?: KeyboardLanguageCatalog.find("en")!!
         languageStatus.text = getString(
             R.string.selected_keyboard_language,
-            when (KeyboardPreferences.language(this)) {
-                "fa" -> getString(R.string.language_persian)
-                "ar" -> getString(R.string.language_arabic)
-                else -> getString(R.string.language_english)
-            }
-        )
+            "${selectedProfile.icon} ${selectedProfile.nativeName}"
+        ) + " · " + getString(R.string.active_language_count, KeyboardPreferences.activeLanguages(this).size)
         TinyAsrCatalog.sharedAssets.forEach { refreshModelRow(it); refreshModelSize(it) }
         TinyAsrCatalog.speechPacks.forEach { refreshModelRow(it); refreshModelSize(it) }
         refreshStorageStatus()
