@@ -44,3 +44,18 @@ kotlin {
 dependencies {
     testImplementation("junit:junit:4.13.2")
 }
+
+// Import a pinned, permissively licensed layout data set at build time.
+// The generated asset is bundled locally; keyboard use itself never needs network access.
+val importKeyboardLayouts by tasks.registering(Exec::class) {
+    val importer = rootProject.file("scripts/import_keyboard_layouts.py")
+    val output = file("src/main/assets/keyboard_layouts.json")
+    inputs.file(importer)
+    outputs.file(output)
+    commandLine("python3", importer.absolutePath)
+    workingDir(rootProject.projectDir)
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(importKeyboardLayouts)
+}

@@ -15,6 +15,12 @@ A responsive Android keyboard with original UI drawing inspired by the visual la
 - App interface language selector: system, English, Persian, or Arabic.
 - No typed text or microphone audio is uploaded. Model downloads happen only after an explicit user action.
 
+## Language and layout coverage status
+
+The current interactive keyboard still exposes English, Persian, and Arabic only. A pinned import pipeline is being added for 77 upstream character-layout definitions; importing data does not by itself mean those layouts are already selectable or fully verified. TinyASR speech-language coverage is a separate capability.
+
+See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) for the phased implementation and acceptance criteria.
+
 ## Platform targets
 
 - Minimum Android version: 5.0 / API 21.

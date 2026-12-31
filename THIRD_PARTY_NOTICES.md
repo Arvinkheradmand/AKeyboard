@@ -30,3 +30,13 @@ No TinyASR model weights are bundled in the APK. Optional model files are downlo
 ## Apple assets
 
 No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted system resources, or Apple-owned glyph assets are redistributed. Keyboard visuals are drawn independently.
+
+
+## FlorisBoard keyboard layout data
+
+- Upstream: https://github.com/florisboard/florisboard
+- Pinned source revision: `9093de6d931686152ad0570b82fe5cbde10bd8cb`
+- Imported data: default character layout definitions from the upstream layouts extension.
+- License: Apache License 2.0 (the upstream extension manifest declares `apache-2.0`).
+- Layout definitions are imported as data only; AKeyboard's renderer and interaction code are independently implemented.
+- Upstream copyright and license terms are preserved in the source repository and must accompany redistributed source/binaries.
