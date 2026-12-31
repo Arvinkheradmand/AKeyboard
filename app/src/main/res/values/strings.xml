@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AKeyboard</string>
+    <string name="keyboard_name">AKeyboard</string>
+    <string name="setup_title">Set up AKeyboard</string>
+    <string name="setup_description">Enable AKeyboard in Android settings, then choose it as your current keyboard.</string>
+    <string name="enable_keyboard">Enable keyboard</string>
+    <string name="choose_keyboard">Choose keyboard</string>
+    <string name="keyboard_enabled">Keyboard enabled</string>
+    <string name="keyboard_not_enabled">Keyboard is not enabled yet</string>
+</resources>
