@@ -66,7 +66,7 @@ class KeyboardCanvasView(
     private fun drawKey(canvas: Canvas, placed: PlacedKey) {
         val key = placed.key
         val rect = placed.rect
-        val isPressed = placed === pressed
+        val isPressed = placed.key == pressed?.key
         val fill = when {
             isPressed -> if (dark) 0xFF777B83.toInt() else 0xFFB5BBC4.toInt()
             key.special -> if (dark) 0xFF41454D.toInt() else 0xFFADB4BE.toInt()
