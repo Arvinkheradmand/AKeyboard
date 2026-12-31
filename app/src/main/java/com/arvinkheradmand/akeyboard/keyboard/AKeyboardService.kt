@@ -22,6 +22,7 @@ class AKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         symbols = false
         emoji = false
+        shifted = false
         keyboardView?.setState(languages[languageIndex], symbols, emoji, shifted)
     }
 
@@ -46,10 +47,22 @@ class AKeyboardService : InputMethodService() {
                 }
             }
             KeyAction.Shift -> shifted = !shifted
-            KeyAction.Language -> languageIndex = (languageIndex + 1) % languages.size
-            KeyAction.Symbols -> symbols = !symbols
-            KeyAction.Letters -> symbols = false
-            KeyAction.Emoji -> emoji = !emoji
+            KeyAction.Language -> {
+                languageIndex = (languageIndex + 1) % languages.size
+                emoji = false
+            }
+            KeyAction.Symbols -> {
+                symbols = !symbols
+                emoji = false
+            }
+            KeyAction.Letters -> {
+                symbols = false
+                emoji = false
+            }
+            KeyAction.Emoji -> {
+                emoji = !emoji
+                if (emoji) symbols = false
+            }
         }
         keyboardView?.setState(languages[languageIndex], symbols, emoji, shifted)
     }
