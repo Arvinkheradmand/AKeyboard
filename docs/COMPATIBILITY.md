@@ -5,7 +5,7 @@
 | Android app and IME | API 21+ | Build/device verification pending |
 | Android compile/target | API 37 | Build verification pending |
 | JVM | Java/Kotlin 17 | Build verification pending |
-| Native engine | arm64-v8a, armeabi-v7a, x86_64 | Native build verification pending |
+| Native engine | arm64-v8a, armeabi-v7a (NEON), x86_64 | Native build verification pending; ARMv7 dictation requires NEON; keyboard typing remains available without it |
 | Keyboard layouts | English, Persian, Arabic | Multi-app RTL and input behavior tests pending |
 | Emoji | Noto Color Emoji, local multilingual search | API 21-23 rendering tests pending |
 | Speech recognition | TinyASR, mono 16 kHz, offline | Device/model tests pending |

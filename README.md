@@ -20,7 +20,7 @@ A responsive Android keyboard with original UI drawing inspired by the visual la
 - Minimum Android version: 5.0 / API 21.
 - Compile and target SDK: API 37.
 - Java/Kotlin target: 17.
-- Native ABIs: arm64-v8a, armeabi-v7a, x86_64.
+- Native ABIs: arm64-v8a, armeabi-v7a, x86_64. ARMv7 speech inference requires a NEON-capable CPU; on older ARMv7 devices without NEON, normal keyboard typing remains available and dictation is disabled.
 - API 21 compatibility is a target that still requires device verification; it is not claimed as tested.
 
 ## TinyASR upstream and model licensing
