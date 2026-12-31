@@ -7,6 +7,12 @@ internal object KeyboardPreferences {
     private const val KEY_LANGUAGE = "keyboard_language"
     private const val KEY_ACTIVE_LANGUAGES = "keyboard_active_languages"
     private const val KEY_HAPTICS = "keyboard_haptics"
+    private const val KEY_SOUND = "keyboard_sound"
+    private const val KEY_SUGGESTIONS = "keyboard_suggestions"
+    private const val KEY_AUTOCORRECT = "keyboard_autocorrect"
+    private const val KEY_SWIPE = "keyboard_swipe"
+    private const val KEY_ONE_HANDED = "keyboard_one_handed"
+    private const val KEY_SPLIT = "keyboard_split"
     private const val KEY_RECENT_EMOJI = "recent_emoji"
     private const val KEY_APP_LANGUAGE = "app_language"
     private val defaultLanguages = listOf("en", "fa", "ar")
@@ -69,6 +75,19 @@ internal object KeyboardPreferences {
     fun setHapticsEnabled(context: Context, enabled: Boolean) {
         preferences(context).edit().putBoolean(KEY_HAPTICS, enabled).apply()
     }
+
+    fun soundEnabled(context: Context) = preferences(context).getBoolean(KEY_SOUND, false)
+    fun setSoundEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_SOUND, enabled).apply() }
+    fun suggestionsEnabled(context: Context) = preferences(context).getBoolean(KEY_SUGGESTIONS, true)
+    fun setSuggestionsEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_SUGGESTIONS, enabled).apply() }
+    fun autocorrectEnabled(context: Context) = preferences(context).getBoolean(KEY_AUTOCORRECT, true)
+    fun setAutocorrectEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_AUTOCORRECT, enabled).apply() }
+    fun swipeEnabled(context: Context) = preferences(context).getBoolean(KEY_SWIPE, true)
+    fun setSwipeEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_SWIPE, enabled).apply() }
+    fun oneHandedEnabled(context: Context) = preferences(context).getBoolean(KEY_ONE_HANDED, false)
+    fun setOneHandedEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_ONE_HANDED, enabled).apply() }
+    fun splitEnabled(context: Context) = preferences(context).getBoolean(KEY_SPLIT, false)
+    fun setSplitEnabled(context: Context, enabled: Boolean) { preferences(context).edit().putBoolean(KEY_SPLIT, enabled).apply() }
 
     fun recentEmojis(context: Context): List<String> =
         preferences(context).getString(KEY_RECENT_EMOJI, "").orEmpty()

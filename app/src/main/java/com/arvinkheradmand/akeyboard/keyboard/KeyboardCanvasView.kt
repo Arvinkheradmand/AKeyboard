@@ -43,6 +43,8 @@ class KeyboardCanvasView(
     private var pressed: PlacedKey? = null
     private var downAt = 0L
     private var dark = false
+    private var suggestions: List<String> = emptyList()
+    private var clipboardEnabled = true
 
     init {
         isFocusable = true
@@ -50,6 +52,14 @@ class KeyboardCanvasView(
         updateTheme()
         EmojiCatalog.initialize(context)
         KeyboardLayoutRepository.validateLanguageProfiles(context)
+    }
+
+    fun setClipboardEnabled(enabled: Boolean) { clipboardEnabled = enabled; rebuild(); invalidate() }
+
+    fun setSuggestions(values: List<String>) {
+        suggestions = values.take(3)
+        rebuild()
+        invalidate()
     }
 
     fun setDictationEnabled(enabled: Boolean) {
@@ -138,8 +148,8 @@ class KeyboardCanvasView(
 
     private fun drawKey(canvas: Canvas, placed: PlacedKey) {
         val key = placed.key
-        val rect = placed.rect
         val isPressed = key == pressed?.key
+        val rect = if (isPressed) RectF(placed.rect).apply { inset(1.5f * density, 1.5f * density) } else placed.rect
         val fill = when {
             isPressed -> if (dark) 0xFF777B83.toInt() else 0xFFB5BBC4.toInt()
             key.special -> if (dark) 0xFF41454D.toInt() else 0xFFADB4BE.toInt()
@@ -188,9 +198,14 @@ class KeyboardCanvasView(
         val rowHeight = (height - side * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f) / rows.size
         rows.forEachIndexed { rowIndex, row ->
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
-            val available = width - side * 2 - gap * (row.size - 1)
-            var x = side
-            row.forEach { key ->
+            val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
+            val split = KeyboardPreferences.splitEnabled(context) && row.size >= 6
+            val centerGap = if (split) 16f * density else 0f
+            val contentWidth = if (oneHanded) width * 0.78f else width.toFloat()
+            val available = contentWidth - side * 2 - gap * (row.size - 1) - centerGap
+            var x = (width - contentWidth) / 2f + side
+            row.forEachIndexed { keyIndex, key ->
+                if (split && keyIndex == row.size / 2) x += centerGap
                 val keyWidth = available * key.weight / totalWeight
                 val top = side + rowIndex * (rowHeight + rowGap)
                 keys.add(PlacedKey(key, RectF(x, top, x + keyWidth, top + rowHeight)))
@@ -311,10 +326,14 @@ class KeyboardCanvasView(
         )
         if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
         bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
-        return listOf(
-            first,
-            second,
-            if (rtl) third.reversed() else third,
+        val suggestionItems = (if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()) +
+            (if (clipboardEnabled) listOf("📋") else emptyList())
+        val suggestionRow = suggestionItems.map { value ->
+            if (value == "📋") Key(value, KeyAction.Clipboard, 0.9f, true)
+            else Key(value, KeyAction.Suggestion(value), 1f, true)
+        }
+        return (if (suggestionRow.isNotEmpty()) listOf(suggestionRow) else emptyList()) + listOf(
+            first, second, if (rtl) third.reversed() else third,
             if (rtl) bottom.reversed() else bottom
         )
     }
@@ -324,31 +343,101 @@ class KeyboardCanvasView(
             MotionEvent.ACTION_DOWN -> {
                 pressed = keys.firstOrNull { it.rect.contains(event.x, event.y) }
                 downAt = event.eventTime
+                if (pressed?.key?.action == KeyAction.Delete) {
+                    repeatDelete = true
+                    repeatHandler.postDelayed(repeatDeleteTask, 420L)
+                }
+                swipeTrace.setLength(0)
+                swipeMoved = false
+                lastSwipeKey = pressed?.key
+                cursorDragging = false
+                lastCursorX = event.x
                 if (pressed != null && KeyboardPreferences.hapticsEnabled(context))
                     performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 invalidate()
                 return true
             }
+            MotionEvent.ACTION_MOVE -> {
+                val origin = pressed
+                if (origin?.key?.action == KeyAction.Space && kotlin.math.abs(event.x - lastCursorX) >= 8f) {
+                    cursorDragging = true
+                    onAction(if (event.x > lastCursorX) KeyAction.CursorRight else KeyAction.CursorLeft)
+                    lastCursorX = event.x
+                    return true
+                }
+                if (origin?.key?.action is KeyAction.Text) {
+                    val current = keys.firstOrNull { it.rect.contains(event.x, event.y) }?.key
+                    if (current != null && current != lastSwipeKey && current.action is KeyAction.Text) {
+                        swipeMoved = true
+                        if (swipeTrace.isEmpty()) swipeTrace.append(origin.key.label)
+                        swipeTrace.append(current.label)
+                        lastSwipeKey = current
+                    }
+                }
+                return true
+            }
             MotionEvent.ACTION_UP -> {
+                repeatDelete = false
+                repeatHandler.removeCallbacks(repeatDeleteTask)
                 val target = keys.firstOrNull { it.rect.contains(event.x, event.y) }
                 val previous = pressed
                 pressed = null
                 invalidate()
+                if (cursorDragging) return true
+                if (swipeMoved && swipeTrace.length >= 3 && KeyboardPreferences.swipeEnabled(context)) {
+                    onAction(KeyAction.Swipe(swipeTrace.toString()))
+                    return true
+                }
                 if (target != null && previous?.key == target.key) {
                     val held = event.eventTime - downAt
                     if (held >= 500L && target.key.action is KeyAction.Text && isEmojiLabel(target.key.label)) {
                         showSkinTonePicker(target.key.label, target.rect)
+                    } else if (held >= 500L && target.key.action is KeyAction.Text && target.key.label.length == 1) {
+                        showAlternatives(target.key.label, target.rect)
                     } else onAction(target.key.action)
                 }
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
+                repeatDelete = false
+                repeatHandler.removeCallbacks(repeatDeleteTask)
                 pressed = null
                 invalidate()
                 return true
             }
         }
         return true
+    }
+
+    private fun showAlternatives(value: String, rect: RectF) {
+        val options = when (value.lowercase(Locale.ROOT)) {
+            "a" -> listOf("á", "à", "â", "ä", "ã")
+            "e" -> listOf("é", "è", "ê", "ë")
+            "i" -> listOf("í", "ì", "î", "ï")
+            "o" -> listOf("ó", "ò", "ô", "ö", "õ")
+            "u" -> listOf("ú", "ù", "û", "ü")
+            else -> listOf(value.uppercase(Locale.ROOT), value + "́", value + "̀")
+        }
+        val strip = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                setColor(if (dark) 0xFF30343B.toInt() else 0xFFF8FAFD.toInt())
+                cornerRadius = dp(14).toFloat()
+            }
+        }
+        val popup = PopupWindow(strip, ViewGroup.LayoutParams.WRAP_CONTENT, dp(50), true)
+        options.forEach { option ->
+            strip.addView(TextView(context).apply {
+                text = option
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setPadding(dp(8), 0, dp(8), 0)
+                setOnClickListener { popup.dismiss(); onAction(KeyAction.Text(option)) }
+            }, LinearLayout.LayoutParams(dp(42), dp(40)))
+        }
+        popup.showAtLocation(this, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 0,
+            (rect.top - dp(54)).toInt().coerceAtLeast(dp(8)))
     }
 
     private fun showSkinTonePicker(emojiValue: String, rect: RectF) {

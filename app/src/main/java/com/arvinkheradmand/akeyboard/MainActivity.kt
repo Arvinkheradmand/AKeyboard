@@ -187,6 +187,19 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.MATCH_PARENT, dp(54)
         ).apply { topMargin = dp(10) })
 
+        addPreferenceSwitch(preferences, getString(R.string.typing_suggestions),
+            KeyboardPreferences.suggestionsEnabled(this), KeyboardPreferences::setSuggestionsEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.autocorrect),
+            KeyboardPreferences.autocorrectEnabled(this), KeyboardPreferences::setAutocorrectEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.swipe_typing),
+            KeyboardPreferences.swipeEnabled(this), KeyboardPreferences::setSwipeEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.key_sounds),
+            KeyboardPreferences.soundEnabled(this), KeyboardPreferences::setSoundEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.one_handed_mode),
+            KeyboardPreferences.oneHandedEnabled(this), KeyboardPreferences::setOneHandedEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.split_keyboard),
+            KeyboardPreferences.splitEnabled(this), KeyboardPreferences::setSplitEnabled)
+
         val models = section(getString(R.string.speech_models_title))
         models.addView(TextView(this).apply {
             text = getString(R.string.speech_models_description)
@@ -217,6 +230,16 @@ class MainActivity : Activity() {
         })
         refreshStatus()
         setContentView(scroll)
+    }
+
+    private fun addPreferenceSwitch(parent: LinearLayout, title: String, initial: Boolean, update: (Context, Boolean) -> Unit) {
+        parent.addView(Switch(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(Color.rgb(42, 49, 61))
+            isChecked = initial
+            setOnCheckedChangeListener { _, checked -> update(this@MainActivity, checked) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)))
     }
 
     private fun showKeyboardLanguagePicker() {

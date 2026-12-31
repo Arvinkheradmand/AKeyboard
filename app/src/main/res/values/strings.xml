@@ -61,4 +61,14 @@
     <string name="language_current">Current</string>
     <string name="language_use">Use</string>
     <string name="active_language_count">%1$d active</string>
+
+    <string name="typing_suggestions">Word suggestions</string>
+    <string name="autocorrect">Automatic correction</string>
+    <string name="swipe_typing">Swipe typing</string>
+    <string name="key_sounds">Key sounds</string>
+    <string name="one_handed_mode">One-handed keyboard</string>
+    <string name="split_keyboard">Split keyboard</string>
+    <string name="clipboard_history">Clipboard history</string>
+    <string name="clipboard_empty">Clipboard history is empty</string>
+
 </resources>

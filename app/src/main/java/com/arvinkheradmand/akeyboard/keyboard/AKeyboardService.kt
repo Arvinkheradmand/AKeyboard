@@ -24,6 +24,25 @@ class AKeyboardService : InputMethodService() {
     private var sensitiveField = false
     private var discardDictationResult = false
     private var speechController: OfflineSpeechController? = null
+    private val clipboardHistory = ArrayDeque<String>()
+    private var composingWord = ""
+    private var previousWord = ""
+    private var spellCheckerSession: android.view.textservice.SpellCheckerSession? = null
+    private val sessionNextWords = LinkedHashMap<String, LinkedHashMap<String, Int>>()
+    private val spellCheckerListener = object : android.view.textservice.SpellCheckerSession.SpellCheckerSessionListener {
+        override fun onGetSuggestions(results: Array<android.view.textservice.SuggestionsInfo>) {
+            if (sensitiveField || composingWord.isBlank()) return
+            val candidates = results.flatMap { info ->
+                (0 until info.suggestionsCount).mapNotNull { index -> info.getSuggestionAt(index) }
+            }.distinct().take(3)
+            if (candidates.isNotEmpty() && currentSuggestions().isEmpty()) keyboardView?.setSuggestions(candidates)
+        }
+        override fun onGetSentenceSuggestions(results: Array<android.view.textservice.SentenceSuggestionsInfo>) = Unit
+    }
+    private var clipboardManager: android.content.ClipboardManager? = null
+    private val clipboardListener = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+        captureClipboard()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -55,6 +74,8 @@ class AKeyboardService : InputMethodService() {
 
     override fun onCreateInputView(): View {
         keyboardView = KeyboardCanvasView(this) { action -> handle(action) }.also { view ->
+            view.setSuggestions(currentSuggestions())
+            view.setClipboardEnabled(!sensitiveField)
             view.setDictationEnabled(!sensitiveField)
             view.setState(currentLanguage, symbols, emoji, shifted)
         }
@@ -63,6 +84,9 @@ class AKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        clipboardManager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         sensitiveField = isSensitiveField(info)
         if (sensitiveField) {
             discardDictationResult = true
@@ -70,17 +94,24 @@ class AKeyboardService : InputMethodService() {
             dictationActive = false
         }
         currentLanguage = KeyboardPreferences.language(this)
+        openSpellChecker()
         symbols = false
         emoji = false
         emojiSearchMode = false
         emojiSearchQuery = ""
         shifted = false
+        composingWord = ""
+        previousWord = ""
         keyboardView?.setEmojiSearchMode(false)
         keyboardView?.setDictationEnabled(!sensitiveField)
+        keyboardView?.setClipboardEnabled(!sensitiveField)
         keyboardView?.setState(currentLanguage, symbols, emoji, shifted)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        spellCheckerSession?.close()
+        spellCheckerSession = null
         discardDictationResult = true
         speechController?.stop()
         currentInputConnection?.finishComposingText()
@@ -117,6 +148,7 @@ class AKeyboardService : InputMethodService() {
                     return
                 }
                 connection.commitText(action.value, 1)
+                if (!sensitiveField) updateComposingState(action.value)
                 if (emoji && (action.value.any { Character.isSurrogate(it) } || action.value.contains('\uFE0F')))
                     KeyboardPreferences.recordEmoji(this, action.value)
                 if (shifted) shifted = false
@@ -129,7 +161,24 @@ class AKeyboardService : InputMethodService() {
                 if (emojiSearchMode) {
                     emojiSearchQuery = (emojiSearchQuery + " ").take(48)
                     keyboardView?.setEmojiSearchQuery(emojiSearchQuery)
-                } else connection.commitText(" ", 1)
+                } else {
+                    val correction = if (KeyboardPreferences.autocorrectEnabled(this))
+                        TypingEngine.autocorrect(composingWord, KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en")
+                    else null
+                    if (correction != null) {
+                        connection.deleteSurroundingText(composingWord.length, 0)
+                        connection.commitText(correction + " ", 1)
+                    } else connection.commitText(" ", 1)
+                    if (!sensitiveField && composingWord.isNotBlank()) {
+                        if (previousWord.isNotBlank()) {
+                            val counts = sessionNextWords.getOrPut(previousWord) { LinkedHashMap() }
+                            counts[composingWord] = (counts[composingWord] ?: 0) + 1
+                        }
+                        previousWord = composingWord
+                    }
+                    composingWord = ""
+                    refreshSuggestions()
+                }
             }
             KeyAction.Delete -> {
                 if (emojiSearchMode) {
@@ -156,6 +205,36 @@ class AKeyboardService : InputMethodService() {
                     connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
                 }
             }
+            is KeyAction.Suggestion -> {
+                connection.deleteSurroundingText(composingWord.length, 0)
+                connection.commitText(action.value, 1)
+                previousWord = action.value
+                composingWord = ""
+                refreshSuggestions()
+            }
+            is KeyAction.Swipe -> {
+                val candidate = TypingEngine.swipeCandidate(action.trace, KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en")
+                if (candidate != null) {
+                    connection.commitText(candidate + " ", 1)
+                    previousWord = candidate
+                    composingWord = ""
+                    refreshSuggestions()
+                }
+            }
+            KeyAction.Clipboard -> showClipboardHistory()
+            is KeyAction.ClipboardInsert -> {
+                connection.commitText(action.value, 1)
+                composingWord = ""
+                refreshSuggestions()
+            }
+            KeyAction.CursorLeft -> {
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_LEFT))
+            }
+            KeyAction.CursorRight -> {
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT))
+                connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT))
+            }
             KeyAction.Shift -> shifted = !shifted
             KeyAction.Language -> {
                 currentLanguage = KeyboardPreferences.nextLanguage(this)
@@ -180,7 +259,89 @@ class AKeyboardService : InputMethodService() {
             is KeyAction.EmojiPage -> keyboardView?.moveEmojiPage(action.delta)
         }
         keyboardView?.setState(currentLanguage, symbols, emoji, shifted)
+        refreshSuggestions()
+        if (KeyboardPreferences.soundEnabled(this)) keyboardView?.playSoundEffect(android.view.SoundEffectConstants.CLICK)
         if (emojiSearchMode) keyboardView?.setEmojiSearchQuery(emojiSearchQuery)
+    }
+
+    private fun updateComposingState(inserted: String) {
+        if (inserted.any { it.isWhitespace() || it in ".,!?;:،؛؟" }) {
+            val parts = inserted.split(Regex("[\\s.,!?;:،؛؟]+"))
+            if (parts.size > 1 && parts.first().isNotBlank()) previousWord = parts.first()
+            composingWord = parts.last()
+        } else if (inserted.length == 1 && inserted[0].isLetterOrDigit()) {
+            composingWord = (composingWord + inserted).takeLast(40)
+        } else if (inserted.length > 1) composingWord = inserted.takeLast(40)
+        refreshSuggestions()
+    }
+
+    private fun currentSuggestions(): List<String> {
+        if (!KeyboardPreferences.suggestionsEnabled(this) || sensitiveField || emoji || symbols) return emptyList()
+        val tag = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
+        val learnedNext = if (composingWord.isBlank()) {
+            sessionNextWords[previousWord]?.entries?.sortedByDescending { it.value }?.map { it.key }?.take(3).orEmpty()
+        } else emptyList()
+        return (TypingEngine.suggestions(composingWord, previousWord, tag) + learnedNext).distinct().take(3)
+    }
+
+    private fun refreshSuggestions() {
+        val local = currentSuggestions()
+        keyboardView?.setSuggestions(local)
+        if (local.isEmpty() && composingWord.isNotBlank()) {
+            try {
+                spellCheckerSession?.getSuggestions(android.view.textservice.TextInfo(composingWord), 3)
+            } catch (_: RuntimeException) { }
+        }
+    }
+
+    private fun openSpellChecker() {
+        spellCheckerSession?.close()
+        spellCheckerSession = null
+        if (sensitiveField) return
+        val tag = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
+        try {
+            val manager = getSystemService(TEXT_SERVICES_MANAGER_SERVICE) as android.view.textservice.TextServicesManager
+            spellCheckerSession = manager.newSpellCheckerSession(
+                null, java.util.Locale.forLanguageTag(tag), spellCheckerListener, true
+            )
+        } catch (_: RuntimeException) { spellCheckerSession = null }
+    }
+
+    private fun captureClipboard() {
+        if (sensitiveField) return
+        val clip = clipboardManager?.primaryClip ?: return
+        for (i in 0 until clip.itemCount) {
+            val value = clip.getItemAt(i).coerceToText(this)?.toString()?.trim().orEmpty()
+            if (value.isNotEmpty() && value.length <= 4000) {
+                clipboardHistory.remove(value)
+                clipboardHistory.addFirst(value)
+            }
+        }
+        while (clipboardHistory.size > 12) clipboardHistory.removeLast()
+    }
+
+    private fun showClipboardHistory() {
+        if (sensitiveField) return
+        val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+        manager.primaryClip?.let { clip ->
+            for (i in 0 until clip.itemCount) {
+                val value = clip.getItemAt(i).coerceToText(this)?.toString()?.trim().orEmpty()
+                if (value.isNotEmpty() && value.length <= 4000) {
+                    clipboardHistory.remove(value)
+                    clipboardHistory.addFirst(value)
+                }
+            }
+        }
+        while (clipboardHistory.size > 12) clipboardHistory.removeLast()
+        if (clipboardHistory.isEmpty()) {
+            Toast.makeText(this, com.arvinkheradmand.akeyboard.R.string.clipboard_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val items = clipboardHistory.toTypedArray()
+        android.app.AlertDialog.Builder(this)
+            .setTitle(com.arvinkheradmand.akeyboard.R.string.clipboard_history)
+            .setItems(items) { _, index -> handle(KeyAction.ClipboardInsert(items[index])) }
+            .setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun toggleDictation() {
@@ -248,6 +409,8 @@ class AKeyboardService : InputMethodService() {
     }
 
     private fun deletePreviousGrapheme() {
+        if (composingWord.isNotEmpty()) composingWord = composingWord.dropLast(1)
+        refreshSuggestions()
         val connection = currentInputConnection ?: return
         val before = connection.getTextBeforeCursor(64, 0)
         val deleteCount = UnicodeText.previousGraphemeLength(before)

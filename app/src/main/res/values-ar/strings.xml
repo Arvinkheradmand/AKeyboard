@@ -61,4 +61,14 @@
     <string name="language_current">الحالية</string>
     <string name="language_use">استخدام</string>
     <string name="active_language_count">%1$d لغات نشطة</string>
+
+    <string name="typing_suggestions">اقتراح الكلمات</string>
+    <string name="autocorrect">التصحيح التلقائي</string>
+    <string name="swipe_typing">الكتابة بالسحب</string>
+    <string name="key_sounds">أصوات المفاتيح</string>
+    <string name="one_handed_mode">لوحة مفاتيح بيد واحدة</string>
+    <string name="split_keyboard">لوحة مفاتيح منقسمة</string>
+    <string name="clipboard_history">سجل الحافظة</string>
+    <string name="clipboard_empty">سجل الحافظة فارغ</string>
+
 </resources>

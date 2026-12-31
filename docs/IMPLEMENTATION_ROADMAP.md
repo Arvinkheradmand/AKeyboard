@@ -38,10 +38,11 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 5 — Typing features
 
-- Add configurable suggestions, autocorrection, dictionaries, next-word prediction, clipboard, cursor control, one-handed and split modes.
-- Implement genuine swipe typing only with a maintainable and license-compatible implementation.
-- Implement key animations, long-press alternatives, repeat delete, sound, and haptics.
-- Keep optional processing on-device and expose privacy settings.
+- Add offline word suggestions and conservative autocorrection for bundled English, Persian, and Arabic vocabularies; use the Android system spell checker as a best-effort fallback for other installed language dictionaries.
+- Add session-only next-word learning, swipe-path recognition, clipboard history, cursor dragging on the spacebar, one-handed and split geometry.
+- Add long-press character alternatives, repeat delete, pressed-key animation, configurable key sounds, and haptics.
+- Expose independent settings for suggestions, autocorrection, swipe, sound, haptics, one-handed, and split modes. Keep clipboard history in memory only and never persist typed content.
+- Implementation status: integrated code complete; validation is reserved for Phase 7.
 
 ## Phase 6 — Voice, settings, and final quality
 

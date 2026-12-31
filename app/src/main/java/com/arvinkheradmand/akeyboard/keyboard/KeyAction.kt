@@ -14,5 +14,11 @@ sealed class KeyAction {
     data class EmojiCategory(val index: Int) : KeyAction()
     data class EmojiPage(val delta: Int) : KeyAction()
     object Dictation : KeyAction()
+    data class Suggestion(val value: String) : KeyAction()
+    data class Swipe(val trace: String) : KeyAction()
+    object Clipboard : KeyAction()
+    data class ClipboardInsert(val value: String) : KeyAction()
+    object CursorLeft : KeyAction()
+    object CursorRight : KeyAction()
     object Space : KeyAction()
 }

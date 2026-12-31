@@ -61,4 +61,14 @@
     <string name="language_current">فعلی</string>
     <string name="language_use">انتخاب</string>
     <string name="active_language_count">%1$d زبان فعال</string>
+
+    <string name="typing_suggestions">پیشنهاد واژه</string>
+    <string name="autocorrect">اصلاح خودکار واژه</string>
+    <string name="swipe_typing">تایپ با کشیدن انگشت</string>
+    <string name="key_sounds">صدای کلیدها</string>
+    <string name="one_handed_mode">صفحه‌کلید یک‌دستی</string>
+    <string name="split_keyboard">صفحه‌کلید دونیمه</string>
+    <string name="clipboard_history">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="clipboard_empty">تاریخچهٔ کلیپ‌بورد خالی است</string>
+
 </resources>
