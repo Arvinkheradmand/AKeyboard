@@ -1,0 +1,9 @@
+PyQt6>=6.7,<7
+faster-whisper>=1.1,<2
+huggingface-hub>=0.26,<2
+transformers>=4.46,<5
+sentencepiece>=0.2,<1
+safetensors>=0.4,<1
+sounddevice>=0.5,<1
+numpy>=1.26,<3
+torch>=2.2,<3
