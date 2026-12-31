@@ -152,11 +152,29 @@ class KeyboardCanvasView(
         paint.clearShadowLayer()
         paint.color = if (key.special && !dark) 0xFF20242B.toInt() else if (dark) 0xFFF5F5F5.toInt() else 0xFF202124.toInt()
         paint.textAlign = Paint.Align.CENTER
-        paint.typeface = if (isEmojiLabel(key.label) && emojiTypeface != null) emojiTypeface
-        else KeyboardFontResolver.forLanguage(context, language, Typeface.NORMAL)
-        paint.textSize = min(if (isEmojiLabel(key.label)) 23f * density else 17f * density, rect.height() * 0.43f)
+        val emojiKey = isEmojiLabel(key.label)
+        val locale = Locale.forLanguageTag(currentProfile().languageTag)
+        paint.textLocale = locale
+        paint.isElegantTextHeight = true
+        paint.fontFeatureSettings = "kern,liga,clig,calt"
+        paint.typeface = if (emojiKey && emojiTypeface != null) emojiTypeface
+        else KeyboardFontResolver.forLanguage(context, currentProfile().languageTag, Typeface.NORMAL)
+
+        // Fit complete grapheme strings inside narrow keys without clipping combining
+        // marks or shrinking the entire keyboard. Android's text engine shapes each
+        // complete run; no code-point-by-code-point drawing is performed.
+        val preferredSize = if (emojiKey) 23f * density else 17f * density
+        val heightLimit = rect.height() * if (emojiKey) 0.48f else 0.43f
+        val widthLimit = (rect.width() - 8f * density).coerceAtLeast(1f)
+        paint.textSize = min(preferredSize, heightLimit)
+        if (!emojiKey) {
+            val measuredWidth = paint.measureText(key.label)
+            if (measuredWidth > widthLimit && measuredWidth > 0f) {
+                paint.textSize *= widthLimit / measuredWidth
+            }
+        }
         val baseline = rect.centerY() - (paint.ascent() + paint.descent()) / 2f
-        canvas.drawText(key.label, rect.centerX(), baseline, paint)
+        canvas.drawText(key.label, 0, key.label.length, rect.centerX(), baseline, paint)
     }
 
     private fun rebuild() {
