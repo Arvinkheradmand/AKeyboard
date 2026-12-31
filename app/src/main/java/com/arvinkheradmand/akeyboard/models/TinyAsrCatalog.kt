@@ -2,7 +2,7 @@ package com.arvinkheradmand.akeyboard.models
 
 /** Immutable upstream revision; hashes are runtime_sha256 values from its manifest. */
 object TinyAsrCatalog {
-    private const val REVISION = "444b8ff"
+    private const val REVISION = "444b8ff30da9237f4b0e9532bf483d158dde40cb"
     private const val BASE = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/$REVISION/models/"
     private fun pack(id: String, hash: String, vararg languages: String) =
         ModelPackage(id, "$id.tzf.gz", BASE + "$id.tzf.gz", sha256 = hash, languageCodes = languages.toList())
@@ -54,5 +54,6 @@ object TinyAsrCatalog {
     )
 
     fun packForLanguage(code: String): ModelPackage? =
-        speechPacks.firstOrNull { code in it.languageCodes }
+        speechPacks.firstOrNull { it.id == code }
+            ?: speechPacks.firstOrNull { code in it.languageCodes }
 }
