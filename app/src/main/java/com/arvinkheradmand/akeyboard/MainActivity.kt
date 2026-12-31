@@ -22,6 +22,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.text.Editable
@@ -58,6 +59,7 @@ class MainActivity : Activity() {
     private val modelSizeLabels = ConcurrentHashMap<String, TextView>()
     private val sizeChecks = Collections.synchronizedSet(HashSet<String>())
     private lateinit var storageStatus: TextView
+    private lateinit var speechLanguageStatus: TextView
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
@@ -199,6 +201,32 @@ class MainActivity : Activity() {
             KeyboardPreferences.oneHandedEnabled(this), KeyboardPreferences::setOneHandedEnabled)
         addPreferenceSwitch(preferences, getString(R.string.split_keyboard),
             KeyboardPreferences.splitEnabled(this), KeyboardPreferences::setSplitEnabled)
+        addPreferenceSwitch(preferences, getString(R.string.voice_typing_enabled),
+            KeyboardPreferences.dictationEnabled(this), KeyboardPreferences::setDictationEnabled)
+
+        preferences.addView(actionButton(getString(R.string.keyboard_theme)) {
+            showKeyboardThemePicker()
+        })
+        preferences.addView(TextView(this).apply {
+            text = getString(R.string.keyboard_font_size)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.rgb(42, 49, 61))
+            setPadding(0, dp(10), 0, dp(2))
+        })
+        val fontSize = SeekBar(this).apply {
+            max = 10
+            progress = ((KeyboardPreferences.fontScale(this@MainActivity) - 0.8f) / 0.05f).toInt().coerceIn(0, 10)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) KeyboardPreferences.setFontScale(this@MainActivity, 0.8f + progress * 0.05f)
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        preferences.addView(fontSize, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(44)
+        ))
 
         val models = section(getString(R.string.speech_models_title))
         models.addView(TextView(this).apply {
@@ -213,6 +241,15 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(12))
         }
         models.addView(storageStatus)
+        models.addView(actionButton(getString(R.string.speech_language_select)) {
+            showSpeechLanguagePicker()
+        })
+        speechLanguageStatus = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.rgb(75, 83, 96))
+            setPadding(0, 0, 0, dp(12))
+        }
+        models.addView(speechLanguageStatus)
         models.addView(TextView(this).apply {
             text = getString(R.string.speech_models_license_warning)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -222,6 +259,12 @@ class MainActivity : Activity() {
         TinyAsrCatalog.sharedAssets.forEach { addModelRow(models, it) }
         TinyAsrCatalog.speechPacks.forEach { addModelRow(models, it) }
 
+        val privacy = section(getString(R.string.privacy_settings))
+        addPreferenceSwitch(privacy, getString(R.string.clipboard_history_enabled),
+            KeyboardPreferences.clipboardEnabled(this), KeyboardPreferences::setClipboardEnabled)
+        addPreferenceSwitch(privacy, getString(R.string.personalized_predictions),
+            KeyboardPreferences.personalizedPredictionsEnabled(this), KeyboardPreferences::setPersonalizedPredictionsEnabled)
+
         root.addView(TextView(this).apply {
             text = getString(R.string.privacy_note)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -230,6 +273,60 @@ class MainActivity : Activity() {
         })
         refreshStatus()
         setContentView(scroll)
+    }
+
+    private fun speechLanguageLabel(): String {
+        return when (val selected = KeyboardPreferences.speechLanguage(this)) {
+            "keyboard" -> getString(R.string.speech_language_keyboard)
+            "auto" -> getString(R.string.speech_language_auto)
+            else -> {
+                val locale = java.util.Locale.forLanguageTag(selected)
+                locale.getDisplayName(locale).replaceFirstChar { it.uppercase(locale) }
+            }
+        }
+    }
+
+    private fun showSpeechLanguagePicker() {
+        val codes = TinyAsrCatalog.speechPacks.flatMap { it.languageCodes }.distinct().sorted()
+        val values = listOf("keyboard", "auto") + codes
+        val labels = values.map { code ->
+            when (code) {
+                "keyboard" -> getString(R.string.speech_language_keyboard)
+                "auto" -> getString(R.string.speech_language_auto)
+                else -> {
+                    val locale = java.util.Locale.forLanguageTag(code)
+                    locale.getDisplayName(locale).replaceFirstChar { it.uppercase(locale) } + " (" + code + ")"
+                }
+            }
+        }.toTypedArray()
+        val selected = values.indexOf(KeyboardPreferences.speechLanguage(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.speech_language_select)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                KeyboardPreferences.setSpeechLanguage(this, values[which])
+                dialog.dismiss()
+                refreshStatus()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showKeyboardThemePicker() {
+        val values = listOf("system", "light", "dark")
+        val labels = arrayOf(
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark)
+        )
+        val selected = values.indexOf(KeyboardPreferences.keyboardTheme(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.keyboard_theme)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                KeyboardPreferences.setKeyboardTheme(this, values[which])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun addPreferenceSwitch(parent: LinearLayout, title: String, initial: Boolean, update: (Context, Boolean) -> Unit) {
@@ -576,6 +673,8 @@ class MainActivity : Activity() {
             R.string.selected_keyboard_language,
             "${selectedProfile.icon} ${selectedProfile.nativeName}"
         ) + " · " + getString(R.string.active_language_count, KeyboardPreferences.activeLanguages(this).size)
+        if (::speechLanguageStatus.isInitialized)
+            speechLanguageStatus.text = getString(R.string.speech_language_current, speechLanguageLabel())
         TinyAsrCatalog.sharedAssets.forEach { refreshModelRow(it); refreshModelSize(it) }
         TinyAsrCatalog.speechPacks.forEach { refreshModelRow(it); refreshModelSize(it) }
         refreshStorageStatus()

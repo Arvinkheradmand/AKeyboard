@@ -14,7 +14,7 @@
     <string name="language_persian">الفارسية</string>
     <string name="language_arabic">العربية</string>
     <string name="haptic_feedback">اهتزاز المفاتيح</string>
-    <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه. صُمم التعرف على الكلام ليعمل على الجهاز دون رفع الصوت أو النص المكتوب.</string>
+    <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه، ويعمل التعرف على الكلام على الجهاز. سجل الحافظة واقتراحات الكلمات الشخصية اختياريان، ويُحتفظ بهما في الذاكرة فقط ويمكن تعطيلهما.</string>
     <string name="download_cancel">إلغاء</string>
         <string name="download_cancelling">جارٍ الإلغاء…</string>
     <string name="app_language_title">لغة التطبيق</string>
@@ -70,5 +70,20 @@
     <string name="split_keyboard">لوحة مفاتيح منقسمة</string>
     <string name="clipboard_history">سجل الحافظة</string>
     <string name="clipboard_empty">سجل الحافظة فارغ</string>
+
+
+    <string name="speech_language_select">لغة التعرّف على الكلام</string>
+    <string name="speech_language_current">لغة الإملاء: %1$s</string>
+    <string name="speech_language_keyboard">اتباع لغة لوحة المفاتيح</string>
+    <string name="speech_language_auto">اكتشاف تلقائي ضمن حزمة النموذج المثبّتة</string>
+    <string name="keyboard_theme">مظهر لوحة المفاتيح</string>
+    <string name="theme_system">اتباع مظهر الجهاز</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dark">داكن</string>
+    <string name="keyboard_font_size">حجم نص المفاتيح</string>
+    <string name="privacy_settings">إعدادات الخصوصية</string>
+    <string name="clipboard_history_enabled">سجل الحافظة</string>
+    <string name="personalized_predictions">تعلّم اقتراح الكلمة التالية خلال الجلسة الحالية</string>
+    <string name="voice_typing_enabled">الكتابة الصوتية</string>
 
 </resources>

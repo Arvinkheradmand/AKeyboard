@@ -46,9 +46,12 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 6 — Voice, settings, and final quality
 
-- Connect microphone input to permission state, language-specific offline ASR models, partial/final text, pause/stop, and graceful failure.
-- Provide independent speech and typing language selection.
-- Complete appearance, font, sound, haptics, and privacy settings.
+- Connect microphone input to runtime permission state, language-specific offline ASR models, partial/final text, stop/restart controls, and graceful failure.
+- Provide independent speech-language selection: follow keyboard language, select a fixed speech language, or detect within the best compatible installed model pack.
+- Add a visible dictation-active/stop state to the keyboard and suppress voice input in sensitive fields.
+- Complete keyboard appearance controls (system/light/dark), adjustable key-label scale, sound and haptic controls, voice typing enablement, clipboard privacy, and session-only personalized prediction controls.
+- Keep audio buffers in memory, do not persist audio or recognized text, and require explicit model downloads.
+- Implementation status: integrated code complete; validation is reserved for Phase 7.
 
 ## Phase 7 — Full review and testing
 

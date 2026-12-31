@@ -6,7 +6,7 @@
 2. **Keyboard rendering**: Canvas drawing; key geometry is recomputed from actual dimensions and orientation. Script-aware Typeface instances are loaded lazily from pinned local Noto/Vazirmatn assets, and text paint receives the active locale for shaping.
 3. **Input behavior**: language-specific layouts, suggestions/autocorrection, session-only next-word prediction, swipe traces, clipboard history, spacebar cursor movement, one-handed/split geometry, long-press alternatives, repeat delete, pressed-key feedback, editor actions, and grapheme-aware deletion.
 4. **Emoji**: CLDR-annotated Unicode emoji sequences, localized English/Persian/Arabic search, category discovery, recent history, flags, keycaps, ZWJ sequences, Noto Color Emoji rendering, and long-press skin-tone selection. Emoji sequences are inserted as complete Unicode strings.
-5. **Preferences and app locale**: keyboard language, application language, suggestions, autocorrection, swipe, key sounds, haptics, one-handed/split layout, and recent emoji are stored locally. Clipboard history and next-word learning exist only in the active IME session; typed words are not persisted.
+5. **Preferences and app locale**: keyboard language, application language, independent speech language, system/light/dark keyboard theme, key-label scale, suggestions, autocorrection, swipe, key sounds, haptics, one-handed/split layout, voice typing, clipboard history, personalized prediction, and recent emoji settings are stored locally. Clipboard contents and learned word pairs remain in memory only; typed words are not persisted.
 6. **Model manager**: user-initiated HTTPS downloads, range resume, runtime checksum verification, gzip validation, bounded expansion, private storage, and atomic installation.
 7. **Speech capture**: `AudioRecord` captures mono 16 kHz audio in memory. Partial/final recognition is passed to the host editor using composing/commit operations.
 8. **Native engine**: pinned TinyASR Rust crate through JNI. One serialized worker owns model/session lifecycle and optional TinyLID detection.
@@ -17,7 +17,9 @@
 - A second capture cannot start while the first is still active.
 - Stop interrupts the recorder; cleanup releases it in every path.
 - A session is destroyed before its model handle.
-- If TinyLID cannot load, dictation falls back to the selected keyboard language.
+- If TinyLID cannot load, automatic dictation falls back to the selected keyboard language; fixed speech-language selection remains independent from the keyboard layout.
+- Automatic language detection is bounded to the language codes exposed by the compatible installed ASR pack.
+- Sensitive fields disable dictation and clipboard capture/display; dictation stop and input-view teardown discard unfinished results.
 - Lifecycle stops discard unfinished recognition; password fields never expose dictation.
 
 ## Compatibility

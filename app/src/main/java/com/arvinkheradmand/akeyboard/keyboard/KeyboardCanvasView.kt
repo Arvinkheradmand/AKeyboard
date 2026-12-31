@@ -45,19 +45,38 @@ class KeyboardCanvasView(
     private var dark = false
     private var suggestions: List<String> = emptyList()
     private var clipboardEnabled = true
+    private var dictationActive = false
+    private var themePreference = KeyboardPreferences.keyboardTheme(context)
+    private var fontScaleFactor = KeyboardPreferences.fontScale(context)
 
     init {
         isFocusable = true
         isFocusableInTouchMode = true
+        clipboardEnabled = KeyboardPreferences.clipboardEnabled(context)
         updateTheme()
         EmojiCatalog.initialize(context)
         KeyboardLayoutRepository.validateLanguageProfiles(context)
+    }
+
+    fun refreshPreferences() {
+        themePreference = KeyboardPreferences.keyboardTheme(context)
+        fontScaleFactor = KeyboardPreferences.fontScale(context)
+        clipboardEnabled = KeyboardPreferences.clipboardEnabled(context)
+        updateTheme()
+        rebuild()
+        invalidate()
     }
 
     fun setClipboardEnabled(enabled: Boolean) { clipboardEnabled = enabled; rebuild(); invalidate() }
 
     fun setSuggestions(values: List<String>) {
         suggestions = values.take(3)
+        rebuild()
+        invalidate()
+    }
+
+    fun setDictationActive(active: Boolean) {
+        dictationActive = active
         rebuild()
         invalidate()
     }
@@ -122,7 +141,6 @@ class KeyboardCanvasView(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        updateTheme()
         canvas.drawColor(if (dark) 0xFF202124.toInt() else 0xFFD1D5DB.toInt())
         keys.forEach { drawKey(canvas, it) }
     }
@@ -133,7 +151,11 @@ class KeyboardCanvasView(
     }
 
     private fun updateTheme() {
-        dark = (resources.configuration.uiMode and 0x30) == 0x20
+        dark = when (themePreference) {
+            "dark" -> true
+            "light" -> false
+            else -> (resources.configuration.uiMode and 0x30) == 0x20
+        }
     }
 
     private fun isEmojiLabel(label: String): Boolean {
@@ -174,7 +196,7 @@ class KeyboardCanvasView(
         // Fit complete grapheme strings inside narrow keys without clipping combining
         // marks or shrinking the entire keyboard. Android's text engine shapes each
         // complete run; no code-point-by-code-point drawing is performed.
-        val preferredSize = if (emojiKey) 23f * density else 17f * density
+        val preferredSize = (if (emojiKey) 23f else 17f) * density * fontScaleFactor
         val heightLimit = rect.height() * if (emojiKey) 0.48f else 0.43f
         val widthLimit = (rect.width() - 8f * density).coerceAtLeast(1f)
         paint.textSize = min(preferredSize, heightLimit)
@@ -295,7 +317,7 @@ class KeyboardCanvasView(
                 Key(spaceLabel(), KeyAction.Space, 3.2f),
                 Key(".", KeyAction.Text("."), 0.9f)
             )
-            if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
+            if (dictationEnabled) bottom.add(Key(if (dictationActive) "⏹" else "🎙", KeyAction.Dictation, 1f, true))
             bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
             val punctuationRow = punctuation.map { Key(it, KeyAction.Text(it)) }
             val modifierRow = listOf(Key("=<", KeyAction.Letters, 1.3f, true)) +

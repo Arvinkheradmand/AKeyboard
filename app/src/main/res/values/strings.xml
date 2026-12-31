@@ -14,7 +14,7 @@
     <string name="language_persian">Persian</string>
     <string name="language_arabic">Arabic</string>
     <string name="haptic_feedback">Key vibration</string>
-    <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition is designed to run on-device; no audio or typed text is uploaded.</string>
+    <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition runs on-device. Optional clipboard history and personalized predictions stay in memory only and can be disabled.</string>
     <string name="download_cancel">Cancel</string>
         <string name="download_cancelling">Cancelling…</string>
     <string name="app_language_title">Application language</string>
@@ -70,5 +70,20 @@
     <string name="split_keyboard">Split keyboard</string>
     <string name="clipboard_history">Clipboard history</string>
     <string name="clipboard_empty">Clipboard history is empty</string>
+
+
+    <string name="speech_language_select">Speech recognition language</string>
+    <string name="speech_language_current">Voice language: %1$s</string>
+    <string name="speech_language_keyboard">Follow keyboard language</string>
+    <string name="speech_language_auto">Detect automatically within the installed model pack</string>
+    <string name="keyboard_theme">Keyboard appearance</string>
+    <string name="theme_system">Follow device theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="keyboard_font_size">Key label size</string>
+    <string name="privacy_settings">Privacy controls</string>
+    <string name="clipboard_history_enabled">Clipboard history</string>
+    <string name="personalized_predictions">Learn next-word suggestions during this session</string>
+    <string name="voice_typing_enabled">Voice typing</string>
 
 </resources>

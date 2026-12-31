@@ -15,6 +15,12 @@ internal object KeyboardPreferences {
     private const val KEY_SPLIT = "keyboard_split"
     private const val KEY_RECENT_EMOJI = "recent_emoji"
     private const val KEY_APP_LANGUAGE = "app_language"
+    private const val KEY_SPEECH_LANGUAGE = "speech_language"
+    private const val KEY_THEME = "keyboard_theme"
+    private const val KEY_FONT_SCALE = "keyboard_font_scale"
+    private const val KEY_CLIPBOARD = "keyboard_clipboard"
+    private const val KEY_PERSONALIZED_PREDICTIONS = "personalized_predictions"
+    private const val KEY_DICTATION = "dictation_enabled"
     private val defaultLanguages = listOf("en", "fa", "ar")
 
     private fun preferences(context: Context) =
@@ -67,6 +73,52 @@ internal object KeyboardPreferences {
     fun setAppLanguage(context: Context, language: String) {
         require(language in setOf("system", "en", "fa", "ar"))
         preferences(context).edit().putString(KEY_APP_LANGUAGE, language).apply()
+    }
+
+
+    fun speechLanguage(context: Context): String =
+        preferences(context).getString(KEY_SPEECH_LANGUAGE, "keyboard") ?: "keyboard"
+
+    fun setSpeechLanguage(context: Context, language: String) {
+        require(language == "keyboard" || language == "auto" ||
+            language.matches(Regex("[a-z]{2,3}(-[A-Z]{2})?")))
+        preferences(context).edit().putString(KEY_SPEECH_LANGUAGE, language).apply()
+    }
+
+    fun keyboardTheme(context: Context): String =
+        preferences(context).getString(KEY_THEME, "system") ?: "system"
+
+    fun setKeyboardTheme(context: Context, theme: String) {
+        require(theme in setOf("system", "light", "dark"))
+        preferences(context).edit().putString(KEY_THEME, theme).apply()
+    }
+
+    fun fontScale(context: Context): Float =
+        preferences(context).getFloat(KEY_FONT_SCALE, 1f).coerceIn(0.8f, 1.3f)
+
+    fun setFontScale(context: Context, scale: Float) {
+        preferences(context).edit().putFloat(KEY_FONT_SCALE, scale.coerceIn(0.8f, 1.3f)).apply()
+    }
+
+    fun clipboardEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_CLIPBOARD, true)
+
+    fun setClipboardEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_CLIPBOARD, enabled).apply()
+    }
+
+    fun personalizedPredictionsEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_PERSONALIZED_PREDICTIONS, true)
+
+    fun setPersonalizedPredictionsEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_PERSONALIZED_PREDICTIONS, enabled).apply()
+    }
+
+    fun dictationEnabled(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_DICTATION, true)
+
+    fun setDictationEnabled(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY_DICTATION, enabled).apply()
     }
 
     fun hapticsEnabled(context: Context): Boolean =

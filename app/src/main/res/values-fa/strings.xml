@@ -14,7 +14,7 @@
     <string name="language_persian">فارسی</string>
     <string name="language_arabic">عربی</string>
     <string name="haptic_feedback">لرزش هنگام لمس کلید</string>
-    <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار برای اجرا روی دستگاه طراحی شده و صدا یا متن تایپ‌شده بارگذاری نمی‌شود.</string>
+    <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار روی دستگاه انجام می‌شود. تاریخچهٔ کلیپ‌بورد و پیشنهادهای شخصی اختیاری‌اند، فقط در حافظه می‌مانند و قابل غیرفعال‌سازی هستند.</string>
     <string name="download_cancel">لغو</string>
         <string name="download_cancelling">در حال لغو…</string>
     <string name="app_language_title">زبان برنامه</string>
@@ -70,5 +70,20 @@
     <string name="split_keyboard">صفحه‌کلید دونیمه</string>
     <string name="clipboard_history">تاریخچهٔ کلیپ‌بورد</string>
     <string name="clipboard_empty">تاریخچهٔ کلیپ‌بورد خالی است</string>
+
+
+    <string name="speech_language_select">زبان تشخیص گفتار</string>
+    <string name="speech_language_current">زبان گفتار: %1$s</string>
+    <string name="speech_language_keyboard">همگام با زبان صفحه‌کلید</string>
+    <string name="speech_language_auto">تشخیص خودکار در محدودهٔ مدل نصب‌شده</string>
+    <string name="keyboard_theme">ظاهر صفحه‌کلید</string>
+    <string name="theme_system">پیروی از پوستهٔ دستگاه</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_dark">تیره</string>
+    <string name="keyboard_font_size">اندازهٔ نوشتهٔ کلیدها</string>
+    <string name="privacy_settings">تنظیمات حریم خصوصی</string>
+    <string name="clipboard_history_enabled">تاریخچهٔ کلیپ‌بورد</string>
+    <string name="personalized_predictions">یادگیری پیشنهاد واژهٔ بعدی در همین نشست</string>
+    <string name="voice_typing_enabled">تایپ صوتی</string>
 
 </resources>

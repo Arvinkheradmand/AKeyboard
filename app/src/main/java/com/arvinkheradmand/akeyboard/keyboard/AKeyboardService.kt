@@ -51,7 +51,10 @@ class AKeyboardService : InputMethodService() {
             override fun onState(message: String) {
                 if (message == "Listening offline")
                     Toast.makeText(this@AKeyboardService, getString(com.arvinkheradmand.akeyboard.R.string.dictation_listening), Toast.LENGTH_SHORT).show()
-                if (message == "Dictation stopped") dictationActive = false
+                if (message == "Dictation stopped") {
+                    dictationActive = false
+                    keyboardView?.setDictationActive(false)
+                }
             }
             override fun onPartial(text: String) {
                 if (!sensitiveField && !discardDictationResult && text.isNotBlank()) currentInputConnection?.setComposingText(text, 1)
@@ -62,11 +65,13 @@ class AKeyboardService : InputMethodService() {
                     else currentInputConnection?.finishComposingText()
                 }
                 dictationActive = false
+                keyboardView?.setDictationActive(false)
             }
             override fun onLanguagesAvailable(languageCodes: List<String>) {}
             override fun onError(message: String) {
                 if (!discardDictationResult && !sensitiveField) currentInputConnection?.finishComposingText()
                 dictationActive = false
+                keyboardView?.setDictationActive(false)
                 Toast.makeText(this@AKeyboardService, getString(com.arvinkheradmand.akeyboard.R.string.dictation_error), Toast.LENGTH_LONG).show()
             }
         })
@@ -75,8 +80,9 @@ class AKeyboardService : InputMethodService() {
     override fun onCreateInputView(): View {
         keyboardView = KeyboardCanvasView(this) { action -> handle(action) }.also { view ->
             view.setSuggestions(currentSuggestions())
-            view.setClipboardEnabled(!sensitiveField)
-            view.setDictationEnabled(!sensitiveField)
+            view.setClipboardEnabled(!sensitiveField && KeyboardPreferences.clipboardEnabled(this))
+            view.setDictationEnabled(!sensitiveField && KeyboardPreferences.dictationEnabled(this))
+            view.setDictationActive(dictationActive)
             view.setState(currentLanguage, symbols, emoji, shifted)
         }
         return keyboardView!!
@@ -86,13 +92,15 @@ class AKeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
         clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
-        clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         sensitiveField = isSensitiveField(info)
+        if (!sensitiveField && KeyboardPreferences.clipboardEnabled(this))
+            clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
         if (sensitiveField) {
             discardDictationResult = true
             speechController?.stop()
             dictationActive = false
         }
+        if (!KeyboardPreferences.clipboardEnabled(this) || sensitiveField) clipboardHistory.clear()
         currentLanguage = KeyboardPreferences.language(this)
         openSpellChecker()
         symbols = false
@@ -102,9 +110,12 @@ class AKeyboardService : InputMethodService() {
         shifted = false
         composingWord = ""
         previousWord = ""
+        if (!KeyboardPreferences.personalizedPredictionsEnabled(this)) sessionNextWords.clear()
+        keyboardView?.refreshPreferences()
         keyboardView?.setEmojiSearchMode(false)
-        keyboardView?.setDictationEnabled(!sensitiveField)
-        keyboardView?.setClipboardEnabled(!sensitiveField)
+        keyboardView?.setDictationEnabled(!sensitiveField && KeyboardPreferences.dictationEnabled(this))
+        keyboardView?.setClipboardEnabled(!sensitiveField && KeyboardPreferences.clipboardEnabled(this))
+        keyboardView?.setDictationActive(dictationActive)
         keyboardView?.setState(currentLanguage, symbols, emoji, shifted)
     }
 
@@ -170,9 +181,11 @@ class AKeyboardService : InputMethodService() {
                         connection.commitText(correction + " ", 1)
                     } else connection.commitText(" ", 1)
                     if (!sensitiveField && composingWord.isNotBlank()) {
-                        if (previousWord.isNotBlank()) {
+                        if (KeyboardPreferences.personalizedPredictionsEnabled(this) && previousWord.isNotBlank()) {
                             val counts = sessionNextWords.getOrPut(previousWord) { LinkedHashMap() }
                             counts[composingWord] = (counts[composingWord] ?: 0) + 1
+                        } else if (!KeyboardPreferences.personalizedPredictionsEnabled(this)) {
+                            sessionNextWords.clear()
                         }
                         previousWord = composingWord
                     }
@@ -238,6 +251,7 @@ class AKeyboardService : InputMethodService() {
             KeyAction.Shift -> shifted = !shifted
             KeyAction.Language -> {
                 currentLanguage = KeyboardPreferences.nextLanguage(this)
+                openSpellChecker()
                 if (!emojiSearchMode) emoji = false
             }
             KeyAction.Symbols -> { symbols = !symbols; emoji = false }
@@ -278,7 +292,7 @@ class AKeyboardService : InputMethodService() {
     private fun currentSuggestions(): List<String> {
         if (!KeyboardPreferences.suggestionsEnabled(this) || sensitiveField || emoji || symbols) return emptyList()
         val tag = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
-        val learnedNext = if (composingWord.isBlank()) {
+        val learnedNext = if (composingWord.isBlank() && KeyboardPreferences.personalizedPredictionsEnabled(this)) {
             sessionNextWords[previousWord]?.entries?.sortedByDescending { it.value }?.map { it.key }?.take(3).orEmpty()
         } else emptyList()
         return (TypingEngine.suggestions(composingWord, previousWord, tag) + learnedNext).distinct().take(3)
@@ -308,7 +322,7 @@ class AKeyboardService : InputMethodService() {
     }
 
     private fun captureClipboard() {
-        if (sensitiveField) return
+        if (sensitiveField || !KeyboardPreferences.clipboardEnabled(this)) return
         val clip = clipboardManager?.primaryClip ?: return
         for (i in 0 until clip.itemCount) {
             val value = clip.getItemAt(i).coerceToText(this)?.toString()?.trim().orEmpty()
@@ -321,7 +335,7 @@ class AKeyboardService : InputMethodService() {
     }
 
     private fun showClipboardHistory() {
-        if (sensitiveField) return
+        if (sensitiveField || !KeyboardPreferences.clipboardEnabled(this)) return
         val manager = clipboardManager ?: (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager)
         manager.primaryClip?.let { clip ->
             for (i in 0 until clip.itemCount) {
@@ -345,7 +359,7 @@ class AKeyboardService : InputMethodService() {
     }
 
     private fun toggleDictation() {
-        if (sensitiveField) return
+        if (sensitiveField || !KeyboardPreferences.dictationEnabled(this)) return
         if (android.os.Build.SUPPORTED_ABIS.firstOrNull() == "armeabi-v7a" && !hasArmv7Neon()) {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_engine_unavailable), Toast.LENGTH_LONG).show()
             return
@@ -365,13 +379,25 @@ class AKeyboardService : InputMethodService() {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.dictation_permission_required), Toast.LENGTH_LONG).show()
             return
         }
-        val language = KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en"
-        val pack = TinyAsrCatalog.packForLanguage(language)
+        val keyboardCode = (KeyboardLanguageCatalog.find(currentLanguage)?.languageTag ?: "en").substringBefore('-')
+        val speechPreference = KeyboardPreferences.speechLanguage(this)
+        val automaticLanguage = speechPreference == "auto"
+        val language = if (speechPreference == "keyboard" || automaticLanguage) keyboardCode
+            else speechPreference.substringBefore('-')
+        val modelDirectory = File(filesDir, "models")
+        val pack = if (automaticLanguage) {
+            val compatible = TinyAsrCatalog.speechPacks.filter { keyboardCode in it.languageCodes }
+            compatible.firstOrNull { File(modelDirectory, it.installedFileName).isFile }
+                ?: compatible.maxByOrNull { it.languageCodes.size }
+        } else {
+            val compatible = TinyAsrCatalog.speechPacks.filter { language in it.languageCodes }
+            compatible.firstOrNull { File(modelDirectory, it.installedFileName).isFile }
+                ?: compatible.firstOrNull()
+        }
         if (pack == null) {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_model_not_available), Toast.LENGTH_LONG).show()
             return
         }
-        val modelDirectory = File(filesDir, "models")
         val asr = File(modelDirectory, pack.installedFileName)
         val vad = File(modelDirectory, "silero_vad.onnx")
         val lid = File(modelDirectory, "tinylid.bin").takeIf { it.isFile }
@@ -381,11 +407,13 @@ class AKeyboardService : InputMethodService() {
         }
         discardDictationResult = false
         dictationActive = true
+        keyboardView?.setDictationActive(true)
         try {
             speechController?.loadModels(asr, vad, lid) { loaded ->
                 if (discardDictationResult || sensitiveField || !loaded) {
                     dictationActive = false
-                } else if (lid != null && speechController?.hasLanguageIdentifier() == true) {
+                    keyboardView?.setDictationActive(false)
+                } else if (automaticLanguage && lid != null && speechController?.hasLanguageIdentifier() == true) {
                     speechController?.start(null, pack.languageCodes)
                 } else {
                     speechController?.start(language, emptyList())
@@ -393,6 +421,7 @@ class AKeyboardService : InputMethodService() {
             }
         } catch (_: LinkageError) {
             dictationActive = false
+            keyboardView?.setDictationActive(false)
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_engine_unavailable), Toast.LENGTH_LONG).show()
         }
     }
