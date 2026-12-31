@@ -42,7 +42,7 @@ internal object KeyboardFontResolver {
         val languageCode = locale.language.lowercase(Locale.ROOT)
         val family = when {
             languageCode == "zh" -> when (locale.country.uppercase(Locale.ROOT)) {
-                "TW", "HK", "MO" -> "NotoSansSC"
+                "TW", "HK", "MO" -> "NotoSansTC"
                 else -> "NotoSansSC"
             }
             script == "Arab" && languageCode != "ur" -> "NotoSansArabic"

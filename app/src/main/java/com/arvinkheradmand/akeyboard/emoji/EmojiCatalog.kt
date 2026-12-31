@@ -129,6 +129,12 @@ object EmojiCatalog {
     val categories: List<EmojiCategory> get() = categoriesSnapshot
     private val knownEmoji = HashSet<String>()
 
+    private val fallbackSearchTerms = mapOf(
+        "fa" to mapOf("گربه" to listOf("🐱", "🐈", "🐈‍⬛"), "قلب" to listOf("❤️", "🩷", "💙", "💜"), "قهوه" to listOf("☕", "🫘"), "خنده" to listOf("😂", "🤣", "😄"), "پرچم" to listOf("🏳️", "🇮🇷")),
+        "ar" to mapOf("قطة" to listOf("🐱", "🐈", "🐈‍⬛"), "قلب" to listOf("❤️", "🩷", "💙", "💜"), "قهوة" to listOf("☕", "🫘"), "ضحك" to listOf("😂", "🤣", "😄"), "علم" to listOf("🏳️", "🇸🇦")),
+        "en" to mapOf("cat" to listOf("🐱", "🐈", "🐈‍⬛"), "heart" to listOf("❤️", "🩷", "💙", "💜"), "coffee" to listOf("☕", "🫘"), "laugh" to listOf("😂", "🤣", "😄"), "flag" to listOf("🏳️", "🇺🇸"))
+    )
+
     fun initialize(context: Context) {
         if (initialized) return
         synchronized(lock) {
@@ -243,6 +249,9 @@ object EmojiCatalog {
                 aliases.split(' ').any { it == normalized } || aliases.contains(normalized)) {
                 all.addAll(category.emojis)
             }
+        }
+        fallbackSearchTerms[locale]?.forEach { (term, emojis) ->
+            if (term.contains(normalized) || normalized.contains(term)) all.addAll(emojis)
         }
         return all.toList()
     }
