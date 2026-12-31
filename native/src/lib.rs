@@ -8,6 +8,7 @@ struct Engine {
     models_ptr: *mut Models,
     models: &'static Models,
     session: Option<Session<'static>>,
+    lid: Option<tinyasr::lid::Model>,
     committed: String,
     partial: String,
 }
@@ -76,6 +77,7 @@ pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_n
         models_ptr,
         models: models_ref,
         session: None,
+        lid: None,
         committed: String::new(),
         partial: String::new(),
     };
@@ -155,4 +157,66 @@ pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_n
         drop(engine);
         drop(Box::from_raw(models_ptr));
     }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_nativeLoadLanguageIdentifier(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jlong,
+    lid_path: JString<'_>,
+    vad_path: JString<'_>,
+) -> jlong {
+    if handle == 0 { return 0; }
+    let Some(lid_path) = java_string(&mut env, &lid_path) else { return 0 };
+    let Some(vad_path) = java_string(&mut env, &vad_path) else { return 0 };
+    let Ok(lid_bytes) = std::fs::read(lid_path) else { return 0 };
+    let Ok(vad_bytes) = std::fs::read(vad_path) else { return 0 };
+    let Ok(mut lid) = tinyasr::lid::Model::from_bytes(&lid_bytes) else { return 0 };
+    if lid.set_vad(&vad_bytes).is_err() { return 0; }
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    engine.lid = Some(lid);
+    1
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_nativeDetectLanguage(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jlong,
+    audio: JFloatArray<'_>,
+    candidates: JString<'_>,
+) -> jstring {
+    if handle == 0 { return ptr::null_mut(); }
+    let Some(candidates) = java_string(&mut env, &candidates) else { return ptr::null_mut() };
+    let candidate_codes: Vec<String> = candidates
+        .split(',')
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if candidate_codes.is_empty() { return make_string(&mut env, String::new()); }
+
+    let Ok(length) = env.get_array_length(&audio) else { return ptr::null_mut(); };
+    if length <= 0 { return make_string(&mut env, String::new()); }
+    let mut samples = vec![0.0f32; length.min(30 * 16_000) as usize];
+    if env.get_float_array_region(&audio, 0, &mut samples).is_err() {
+        return ptr::null_mut();
+    }
+    let refs: Vec<&str> = candidate_codes.iter().map(String::as_str).collect();
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    let Some(lid) = engine.lid.as_ref() else { return ptr::null_mut(); };
+    let language = lid.detect(&samples, &refs).map(|(code, _probability)| code).unwrap_or_default();
+    make_string(&mut env, language)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_nativeUnloadLanguageIdentifier(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    handle: jlong,
+) {
+    if handle == 0 { return; }
+    let engine = unsafe { &mut *(handle as *mut Engine) };
+    engine.lid = None;
 }
