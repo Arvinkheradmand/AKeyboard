@@ -56,15 +56,13 @@ class AKeyboardService : InputMethodService() {
 
     private fun deletePreviousCodePoint() {
         val connection = currentInputConnection ?: return
-        val before = connection.getTextBeforeCursor(2, 0)
-        if (before.isNullOrEmpty()) {
+        val before = connection.getTextBeforeCursor(32, 0)
+        val deleteCount = UnicodeText.previousGraphemeLength(before)
+        if (deleteCount == 0) {
             connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
             connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-            return
+        } else {
+            connection.deleteSurroundingText(deleteCount, 0)
         }
-        val length = before.length
-        val deleteCount = if (length >= 2 && Character.isHighSurrogate(before[length - 2]) &&
-            Character.isLowSurrogate(before[length - 1])) 2 else 1
-        connection.deleteSurroundingText(deleteCount, 0)
     }
 }
