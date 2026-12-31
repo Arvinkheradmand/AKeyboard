@@ -13,6 +13,12 @@ class AKeyboardService : InputMethodService() {
     private var emoji = false
     private var shifted = false
 
+    override fun onCreate() {
+        super.onCreate()
+        val saved = KeyboardPreferences.language(this)
+        languageIndex = languages.indexOf(saved).takeIf { it >= 0 } ?: 0
+    }
+
     override fun onCreateInputView(): View {
         keyboardView = KeyboardCanvasView(this) { action -> handle(action) }
         return keyboardView!!
@@ -20,6 +26,7 @@ class AKeyboardService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        languageIndex = languages.indexOf(KeyboardPreferences.language(this)).takeIf { it >= 0 } ?: languageIndex
         symbols = false
         emoji = false
         shifted = false
@@ -49,6 +56,7 @@ class AKeyboardService : InputMethodService() {
             KeyAction.Shift -> shifted = !shifted
             KeyAction.Language -> {
                 languageIndex = (languageIndex + 1) % languages.size
+                KeyboardPreferences.setLanguage(this, languages[languageIndex])
                 emoji = false
             }
             KeyAction.Symbols -> {
