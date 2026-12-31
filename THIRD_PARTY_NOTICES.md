@@ -69,3 +69,11 @@ No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted 
 - Data: full emoji annotations for English, Persian, and Arabic, including localized names and search keywords.
 - License: Unicode License V3. The exact upstream `LICENSE` file is provisioned beside the annotation data as `CLDR-LICENSE.txt`.
 - Annotation data is packaged locally; no network access occurs during keyboard use.
+
+
+## BlurKeyboardSample visual reference
+
+- Upstream: https://github.com/lucf15/BlurKeyboardSample
+- License: Apache License 2.0.
+- The keyboard's visual geometry was reviewed as a reference: 27dp top panel corners, 51dp prediction band, 43dp-class keycaps, 6dp horizontal gaps, 11dp row gaps, 9dp key corners, and unified light/dark key surfaces.
+- AKeyboard retains its existing Android View/Canvas renderer and independently implements the visual treatment; no Compose source, blur adapter, fonts, or runtime components were copied.
