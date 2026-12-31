@@ -43,6 +43,7 @@ kotlin {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 // Import a pinned, permissively licensed layout data set at build time.

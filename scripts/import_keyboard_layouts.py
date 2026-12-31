@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Import the pinned FlorisBoard default character layouts as a local AKeyboard asset.
-
-The upstream JSON is data, not executable code. The exact upstream commit is pinned
-so builds remain reproducible and no network access is needed while typing.
-"""
+"""Import the complete, pinned FlorisBoard default character-layout data set."""
 from __future__ import annotations
 
 import json
@@ -27,8 +23,7 @@ def fetch_json(url: str):
     for attempt in range(4):
         try:
             request = urllib.request.Request(
-                url,
-                headers={"User-Agent": "AKeyboard-layout-import/1.0"},
+                url, headers={"User-Agent": "AKeyboard-layout-import/1.0"}
             )
             with urllib.request.urlopen(request, timeout=30) as response:
                 return json.loads(response.read().decode("utf-8"))
@@ -39,6 +34,44 @@ def fetch_json(url: str):
     raise RuntimeError(f"Unable to fetch pinned layout data: {url}") from last_error
 
 
+def validate_key(key, location: str) -> None:
+    if not isinstance(key, dict):
+        raise ValueError(f"{location}: key must be an object")
+    kind = key.get("$", "text")
+    if kind == "case_selector":
+        validate_key(key.get("lower"), location + ".lower")
+        validate_key(key.get("upper"), location + ".upper")
+        return
+    if kind == "multi_text_key":
+        points = key.get("codePoints")
+        if not isinstance(points, list) or not points:
+            raise ValueError(f"{location}: multi_text_key has no codePoints")
+        if not all(isinstance(cp, int) and 0 <= cp <= 0x10FFFF for cp in points):
+            raise ValueError(f"{location}: invalid Unicode code point")
+        if not isinstance(key.get("label"), str) or not key["label"]:
+            raise ValueError(f"{location}: multi_text_key has no label")
+        return
+    label = key.get("label")
+    if not isinstance(label, str) or not label:
+        raise ValueError(f"{location}: key has no usable label")
+    code = key.get("code")
+    if code is not None and (not isinstance(code, int) or not 0 <= code <= 0x10FFFF):
+        raise ValueError(f"{location}: invalid key code")
+
+
+def validate_layout(item, rows) -> None:
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("layout has no rows")
+    for row_index, row in enumerate(rows):
+        if not isinstance(row, list) or not row:
+            raise ValueError(f"row {row_index} is empty or invalid")
+        for key_index, key in enumerate(row):
+            validate_key(key, f"row {row_index}, key {key_index}")
+    direction = item.get("direction", "ltr")
+    if direction not in ("ltr", "rtl"):
+        raise ValueError(f"invalid layout direction: {direction}")
+
+
 def main() -> None:
     manifest = fetch_json(BASE + "extension.json")
     declared = manifest.get("layouts", {}).get("characters", [])
@@ -47,36 +80,27 @@ def main() -> None:
 
     layouts = []
     failures = []
+    ids = set()
     for item in declared:
         layout_id = item.get("id", "")
-        if not layout_id or "/" in layout_id or ".." in layout_id:
-            failures.append(f"Invalid layout id: {layout_id!r}")
+        if not layout_id or "/" in layout_id or ".." in layout_id or layout_id in ids:
+            failures.append(f"Invalid or duplicate layout id: {layout_id!r}")
             continue
+        ids.add(layout_id)
         try:
             rows = fetch_json(BASE + f"layouts/characters/{layout_id}.json")
-            if not isinstance(rows, list) or not rows:
-                raise ValueError("layout has no rows")
-            normalized_rows = []
-            for row in rows:
-                if not isinstance(row, list) or not row:
-                    raise ValueError("layout contains an empty or invalid row")
-                normalized_row = []
-                for key in row:
-                    label = key.get("label") if isinstance(key, dict) else None
-                    if not isinstance(label, str) or not label:
-                        raise ValueError("key is missing a non-empty label")
-                    normalized_row.append(label)
-                normalized_rows.append(normalized_row)
-            layouts.append(
-                {
-                    "id": layout_id,
-                    "label": item.get("label", layout_id),
-                    "direction": item.get("direction", "ltr"),
-                    "authors": item.get("authors", []),
-                    "rows": normalized_rows,
-                }
-            )
-        except Exception as error:  # fail closed: do not ship a partial layout pack
+            validate_layout(item, rows)
+            layouts.append({
+                "id": layout_id,
+                "label": item.get("label", layout_id),
+                "direction": item.get("direction", "ltr"),
+                "authors": item.get("authors", []),
+                "modifier": item.get("modifier"),
+                # Preserve structured keys (case selectors, multi-codepoint keys,
+                # auto-text keys) instead of flattening them to display strings.
+                "rows": rows,
+            })
+        except Exception as error:
             failures.append(f"{layout_id}: {error}")
 
     if failures or len(layouts) != len(declared):
@@ -87,10 +111,11 @@ def main() -> None:
 
     bundle = {
         "schema": 1,
-        "source": "FlorisBoard default character layouts",
+        "source": "FlorisBoard default character layout data",
         "sourceRepository": "https://github.com/florisboard/florisboard",
         "sourceRevision": REVISION,
         "sourceLicense": "Apache-2.0",
+        "layoutCount": len(layouts),
         "layouts": layouts,
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +125,7 @@ def main() -> None:
         encoding="utf-8",
     )
     temporary.replace(OUTPUT)
-    print(f"Imported {len(layouts)} keyboard layouts from pinned revision {REVISION}")
+    print(f"Imported and validated {len(layouts)} layouts from pinned revision {REVISION}")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 This roadmap separates language coverage from speech-recognition coverage. The 75 TinyASR language/script variants are not automatically 75 keyboard layouts; each keyboard layout needs verified key ordering, characters, modifiers, dead keys, direction, and locale metadata.
 
-## Phase 1 — Reliable foundation and layout data
+## Phase 1 — Reliable foundation and layout data (implementation committed; CI gate pending)
 
 - Keep the IME service stable on current Android releases and preserve API 21 compatibility where supported.
 - Import the 77 upstream default character-layout definitions from a pinned FlorisBoard revision, validate the entire data set, and bundle it as a local asset.

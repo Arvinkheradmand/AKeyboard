@@ -1,18 +1,32 @@
 package com.arvinkheradmand.akeyboard.keyboard
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Reads the bundled, build-time imported keyboard layout pack.
- * No network requests are made from the IME while the user is typing.
+ * Reads the pinned, build-time imported layout pack.
+ * Structured keys are preserved so later phases can implement alternate/case-selector
+ * behavior without losing upstream Unicode code points.
  */
 internal object KeyboardLayoutRepository {
+    data class Key(
+        val label: String,
+        val alternateLabel: String?,
+        val code: Int?,
+        val codePoints: List<Int>,
+        val alternateCodePoints: List<Int>,
+        val kind: String,
+        val rawJson: String
+    )
+
     data class Layout(
         val id: String,
         val label: String,
         val isRtl: Boolean,
-        val rows: List<List<String>>
+        val authors: List<String>,
+        val modifier: String?,
+        val rows: List<List<Key>>
     )
 
     @Volatile
@@ -25,41 +39,95 @@ internal object KeyboardLayoutRepository {
             val json = context.assets.open("keyboard_layouts.json")
                 .bufferedReader(Charsets.UTF_8)
                 .use { it.readText() }
-            val root = JSONObject(json)
-            require(root.optInt("schema") == 1) { "Unsupported keyboard layout schema" }
-            val source = root.getJSONArray("layouts")
-            val result = ArrayList<Layout>(source.length())
-            val ids = HashSet<String>()
-            for (i in 0 until source.length()) {
-                val item = source.getJSONObject(i)
-                val id = item.getString("id")
-                require(ids.add(id)) { "Duplicate keyboard layout: $id" }
-                val rowsJson = item.getJSONArray("rows")
-                val rows = ArrayList<List<String>>(rowsJson.length())
-                for (rowIndex in 0 until rowsJson.length()) {
-                    val rowJson = rowsJson.getJSONArray(rowIndex)
-                    val row = ArrayList<String>(rowJson.length())
-                    for (keyIndex in 0 until rowJson.length()) {
-                        row.add(rowJson.getString(keyIndex))
-                    }
-                    require(row.isNotEmpty()) { "Empty row in keyboard layout: $id" }
-                    rows.add(row)
-                }
-                require(rows.isNotEmpty()) { "No rows in keyboard layout: $id" }
-                result.add(
-                    Layout(
-                        id = id,
-                        label = item.optString("label", id),
-                        isRtl = item.optString("direction", "ltr") == "rtl",
-                        rows = rows
-                    )
-                )
-            }
-            require(result.isNotEmpty()) { "Keyboard layout pack is empty" }
-            return result.toList().also { cached = it }
+            return parse(json).also { cached = it }
         }
     }
 
     fun find(context: Context, id: String): Layout? =
         all(context).firstOrNull { it.id == id }
+
+    internal fun parse(json: String): List<Layout> {
+        val root = JSONObject(json)
+        require(root.optInt("schema") == 1) { "Unsupported keyboard layout schema" }
+        val source = root.getJSONArray("layouts")
+        val result = ArrayList<Layout>(source.length())
+        val ids = HashSet<String>()
+        for (i in 0 until source.length()) {
+            val item = source.getJSONObject(i)
+            val id = item.getString("id")
+            require(id.isNotBlank() && ids.add(id)) { "Invalid or duplicate keyboard layout: $id" }
+            val rowsJson = item.getJSONArray("rows")
+            val rows = ArrayList<List<Key>>(rowsJson.length())
+            for (rowIndex in 0 until rowsJson.length()) {
+                val rowJson = rowsJson.getJSONArray(rowIndex)
+                require(rowJson.length() > 0) { "Empty row in keyboard layout: $id" }
+                val row = ArrayList<Key>(rowJson.length())
+                for (keyIndex in 0 until rowJson.length()) {
+                    row.add(parseKey(rowJson.getJSONObject(keyIndex)))
+                }
+                rows.add(row)
+            }
+            require(rows.isNotEmpty()) { "No rows in keyboard layout: $id" }
+            val direction = item.optString("direction", "ltr")
+            require(direction == "ltr" || direction == "rtl") { "Invalid direction in $id" }
+            result.add(
+                Layout(
+                    id = id,
+                    label = item.optString("label", id),
+                    isRtl = direction == "rtl",
+                    authors = item.optJSONArray("authors").toStringList(),
+                    modifier = item.optString("modifier").takeIf { it.isNotBlank() && it != "null" },
+                    rows = rows
+                )
+            )
+        }
+        require(result.isNotEmpty()) { "Keyboard layout pack is empty" }
+        root.optInt("layoutCount", result.size).let {
+            require(it == result.size) { "Layout count does not match manifest" }
+        }
+        return result.toList()
+    }
+
+    private fun parseKey(obj: JSONObject): Key {
+        val kind = obj.optString("$", "text")
+        if (kind == "case_selector") {
+            val lower = obj.getJSONObject("lower")
+            val upper = obj.getJSONObject("upper")
+            val lowerKey = parseKey(lower)
+            val upperKey = parseKey(upper)
+            return Key(
+                label = lowerKey.label,
+                alternateLabel = upperKey.label,
+                code = lowerKey.code,
+                codePoints = lowerKey.codePoints,
+                alternateCodePoints = upperKey.codePoints,
+                kind = kind,
+                rawJson = obj.toString()
+            )
+        }
+        val points = obj.optJSONArray("codePoints").toIntList()
+        val label = obj.optString("label").takeIf { it.isNotEmpty() }
+            ?: points.takeIf { it.isNotEmpty() }?.joinToString("") { String(Character.toChars(it)) }
+            ?: throw IllegalArgumentException("Keyboard key has no label")
+        val code = if (obj.has("code") && !obj.isNull("code")) obj.getInt("code") else null
+        return Key(
+            label = label,
+            alternateLabel = null,
+            code = code,
+            codePoints = points,
+            alternateCodePoints = emptyList(),
+            kind = kind,
+            rawJson = obj.toString()
+        )
+    }
+
+    private fun JSONArray?.toIntList(): List<Int> {
+        if (this == null) return emptyList()
+        return (0 until length()).map { getInt(it) }
+    }
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return (0 until length()).map { getString(it) }
+    }
 }
