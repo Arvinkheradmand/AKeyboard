@@ -28,23 +28,32 @@ class DownloadPausedException : Exception("Download paused")
 class DownloadCancelledException : Exception("Download cancelled")
 
 class ModelInstaller {
-    fun downloadAndInstall(model: ModelPackage, directory: File, control: DownloadControl,
-        onProgress: (ModelDownloadProgress) -> Unit): File {
+    fun downloadAndInstall(
+        model: ModelPackage,
+        directory: File,
+        control: DownloadControl,
+        onProgress: (ModelDownloadProgress) -> Unit
+    ): File {
         require(directory.exists() || directory.mkdirs()) { "Cannot create model directory" }
         require(directory.isDirectory)
         val partial = File(directory, "${model.fileName}.part")
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
         try {
+            val compressedHash = if (model.sha256 == null) {
+                remoteSha256(model.downloadUrl)
+                    ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
+            } else null
+
             download(model, partial, control, onProgress)
             if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                 throw IllegalStateException("Downloaded size does not match the manifest")
-            val expectedHash = model.sha256 ?: remoteSha256(model.downloadUrl)
-                ?: throw SecurityException("The model server did not provide a verifiable SHA-256 ETag")
-            if (!sha256(partial).equals(expectedHash, ignoreCase = true)) {
+            if (compressedHash != null && !sha256(partial).equals(compressedHash, ignoreCase = true)) {
                 partial.delete()
-                throw SecurityException("Model SHA-256 verification failed")
+                throw SecurityException("Downloaded archive SHA-256 verification failed")
             }
+
+            var expandedBytes = 0L
             GZIPInputStream(BufferedInputStream(FileInputStream(partial))).use { input ->
                 FileOutputStream(temporary).use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -53,6 +62,9 @@ class ModelInstaller {
                         if (control.paused.get()) throw DownloadPausedException()
                         val count = input.read(buffer)
                         if (count < 0) break
+                        expandedBytes += count
+                        if (expandedBytes > MAX_EXPANDED_BYTES)
+                            throw SecurityException("Model archive expands beyond the permitted size")
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
@@ -60,6 +72,12 @@ class ModelInstaller {
             }
             if (!temporary.isFile || temporary.length() == 0L)
                 throw IllegalStateException("Decompressed model is empty")
+            if (model.sha256 != null && !sha256(temporary).equals(model.sha256, ignoreCase = true)) {
+                temporary.delete()
+                throw SecurityException("Runtime model SHA-256 verification failed")
+            }
+            if (control.cancelled.get()) throw DownloadCancelledException()
+            if (control.paused.get()) throw DownloadPausedException()
             Os.rename(temporary.absolutePath, installed.absolutePath)
             partial.delete()
             return installed
@@ -70,66 +88,114 @@ class ModelInstaller {
         }
     }
 
-    private fun download(model: ModelPackage, partial: File, control: DownloadControl,
-        onProgress: (ModelDownloadProgress) -> Unit) {
-        var offset = if (partial.exists()) partial.length() else 0L
-        val expected = model.expectedSizeBytes ?: -1L
-        if (expected > 0L && offset > expected) { partial.delete(); offset = 0L }
-        if (expected > 0L && offset == expected) {
-            onProgress(ModelDownloadProgress(offset, expected)); return
+    private fun download(
+        model: ModelPackage,
+        partial: File,
+        control: DownloadControl,
+        onProgress: (ModelDownloadProgress) -> Unit
+    ) {
+        var offset = partial.takeIf { it.isFile }?.length() ?: 0L
+        if (model.expectedSizeBytes != null && offset > model.expectedSizeBytes) {
+            partial.delete()
+            offset = 0L
         }
-        val connection = (URL(model.downloadUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 30_000
-            requestMethod = "GET"
-            setRequestProperty("Accept-Encoding", "identity")
-            if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
-        }
-        try {
-            val response = connection.responseCode
-            val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
-            if (response != HttpURLConnection.HTTP_OK && !append)
-                throw IllegalStateException("Model server returned HTTP $response")
-            if (!append) offset = 0L
-            val responseLength = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
-            val total = if (expected > 0L) expected else
-                if (responseLength > 0L) offset + responseLength else -1L
-            connection.inputStream.use { input ->
-                FileOutputStream(partial, append).use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var downloaded = offset
-                    onProgress(ModelDownloadProgress(downloaded, total))
-                    while (true) {
-                        if (control.cancelled.get()) throw DownloadCancelledException()
-                        if (control.paused.get()) throw DownloadPausedException()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        downloaded += count
-                        if (expected > 0L && downloaded > expected)
-                            throw IllegalStateException("Server sent more bytes than declared")
-                        output.write(buffer, 0, count)
-                        onProgress(ModelDownloadProgress(downloaded, total))
-                    }
-                    output.flush()
-                    output.fd.sync()
-                }
+        var restartUsed = false
+        while (true) {
+            if (control.cancelled.get()) throw DownloadCancelledException()
+            if (control.paused.get()) throw DownloadPausedException()
+            val connection = (URL(model.downloadUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 20_000
+                readTimeout = 30_000
+                requestMethod = "GET"
+                instanceFollowRedirects = true
+                setRequestProperty("Accept-Encoding", "identity")
+                if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
             }
-        } finally { connection.disconnect() }
+            try {
+                val response = connection.responseCode
+                if (response == 416 && offset > 0L && !restartUsed) {
+                    partial.delete()
+                    offset = 0L
+                    restartUsed = true
+                    continue
+                }
+                val append = offset > 0L && response == HttpURLConnection.HTTP_PARTIAL
+                if (response != HttpURLConnection.HTTP_OK && !append)
+                    throw IllegalStateException("Model server returned HTTP $response")
+                if (append) {
+                    val range = connection.getHeaderField("Content-Range").orEmpty()
+                    if (!range.startsWith("bytes $offset-")) {
+                        partial.delete()
+                        offset = 0L
+                        if (restartUsed) throw IllegalStateException("Server returned an invalid resume range")
+                        restartUsed = true
+                        continue
+                    }
+                } else {
+                    offset = 0L
+                }
+                val responseLength = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                val rangeTotal = connection.getHeaderField("Content-Range")
+                    ?.substringAfterLast('/')?.toLongOrNull()
+                val total = model.expectedSizeBytes ?: rangeTotal
+                    ?: if (responseLength > 0L) offset + responseLength else -1L
+                connection.inputStream.use { input ->
+                    FileOutputStream(partial, append).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var downloaded = offset
+                        onProgress(ModelDownloadProgress(downloaded, total))
+                        while (true) {
+                            if (control.cancelled.get()) throw DownloadCancelledException()
+                            if (control.paused.get()) throw DownloadPausedException()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            downloaded += count
+                            if (total > 0L && downloaded > total)
+                                throw IllegalStateException("Server sent more bytes than declared")
+                            output.write(buffer, 0, count)
+                            onProgress(ModelDownloadProgress(downloaded, total))
+                        }
+                        output.flush()
+                        output.fd.sync()
+                    }
+                }
+                if (total > 0L && partial.length() != total)
+                    throw IllegalStateException("Download ended before all bytes arrived")
+                return
+            } finally {
+                connection.disconnect()
+            }
+        }
     }
 
-
     fun remoteSizeBytes(url: String): Long? {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val head = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "HEAD"
             connectTimeout = 12_000
             readTimeout = 12_000
             setRequestProperty("Accept-Encoding", "identity")
         }
+        try {
+            if (head.responseCode in 200..299) {
+                head.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }?.let { return it }
+            }
+        } finally { head.disconnect() }
+
+        val probe = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 12_000
+            readTimeout = 12_000
+            setRequestProperty("Accept-Encoding", "identity")
+            setRequestProperty("Range", "bytes=0-0")
+        }
         return try {
-            if (connection.responseCode in 200..299)
-                connection.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
-            else null
-        } finally { connection.disconnect() }
+            if (probe.responseCode == HttpURLConnection.HTTP_PARTIAL)
+                probe.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()?.takeIf { it > 0L }
+            else probe.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+        } finally {
+            try { probe.inputStream.close() } catch (_: Exception) {}
+            probe.disconnect()
+        }
     }
 
     private fun remoteSha256(url: String): String? {
@@ -157,5 +223,9 @@ class ModelInstaller {
             }
         }
         return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it.toInt() and 0xff) }
+    }
+
+    companion object {
+        private const val MAX_EXPANDED_BYTES = 2L * 1024L * 1024L * 1024L
     }
 }

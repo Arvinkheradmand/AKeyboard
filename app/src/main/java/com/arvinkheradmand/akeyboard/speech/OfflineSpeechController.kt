@@ -33,6 +33,7 @@ class OfflineSpeechController(
     private val worker: ExecutorService = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val stopRequested = AtomicBoolean(false)
+    private val captureActive = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
     @Volatile private var nativeHandle: Long = 0L
     @Volatile private var languageIdentifierLoaded = false
@@ -62,12 +63,8 @@ class OfflineSpeechController(
                     .filter { it.isNotEmpty() }
                 if (languageCodes.isEmpty()) throw IllegalStateException("The installed ASR pack exposes no language codes")
                 if (lidFile != null) {
-                    if (!lidFile.isFile ||
-                        TinyAsrNative.nativeLoadLanguageIdentifier(nativeHandle, lidFile.absolutePath, vadFile.absolutePath) == 0L
-                    ) {
-                        throw IllegalStateException("TinyLID could not load the installed language model")
-                    }
-                    languageIdentifierLoaded = true
+                    languageIdentifierLoaded = lidFile.isFile &&
+                        TinyAsrNative.nativeLoadLanguageIdentifier(nativeHandle, lidFile.absolutePath, vadFile.absolutePath) != 0L
                 }
                 post { listener.onLanguagesAvailable(languageCodes) }
                 post { onLoaded(true) }
@@ -92,6 +89,9 @@ class OfflineSpeechController(
      * languageCode: one exact TinyASR language code, or null for TinyLID selection.
      * candidates: installed codes in the selected model pack; never pass a language list to TinyASR itself.
      */
+    fun hasLanguageIdentifier(): Boolean = languageIdentifierLoaded
+    fun isCapturing(): Boolean = captureActive.get()
+
     fun start(languageCode: String?, candidates: List<String>) {
         if (closed) return
         if (!hasMicrophonePermission()) {
@@ -108,10 +108,22 @@ class OfflineSpeechController(
         }
         if (languageCode != null && languageCode.isBlank()) return
 
+        if (!captureActive.compareAndSet(false, true)) {
+            post { listener.onError("A dictation session is already running") }
+            return
+        }
         stopRequested.set(false)
-        worker.execute {
-            if (closed || stopRequested.get()) return@execute
-            runCapture(languageCode, candidates)
+        try {
+            worker.execute {
+                if (closed || stopRequested.get()) {
+                    captureActive.set(false)
+                    return@execute
+                }
+                runCapture(languageCode, candidates)
+            }
+        } catch (error: RuntimeException) {
+            captureActive.set(false)
+            post { listener.onError(error.message ?: "Unable to start dictation") }
         }
     }
 
@@ -226,6 +238,7 @@ class OfflineSpeechController(
             }
             record?.release()
             recorder = null
+            captureActive.set(false)
             post { listener.onState("Dictation stopped") }
         }
     }

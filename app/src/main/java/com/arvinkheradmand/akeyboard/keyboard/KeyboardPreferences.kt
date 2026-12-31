@@ -7,6 +7,7 @@ internal object KeyboardPreferences {
     private const val KEY_LANGUAGE = "keyboard_language"
     private const val KEY_HAPTICS = "keyboard_haptics"
     private const val KEY_RECENT_EMOJI = "recent_emoji"
+    private const val KEY_APP_LANGUAGE = "app_language"
 
     fun language(context: Context): String =
         context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
@@ -16,6 +17,16 @@ internal object KeyboardPreferences {
         require(language in setOf("en", "fa", "ar"))
         context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_LANGUAGE, language).apply()
+    }
+
+    fun appLanguage(context: Context): String =
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE, "system") ?: "system"
+
+    fun setAppLanguage(context: Context, language: String) {
+        require(language in setOf("system", "en", "fa", "ar"))
+        context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+            .edit().putString(KEY_APP_LANGUAGE, language).apply()
     }
 
     fun hapticsEnabled(context: Context): Boolean =

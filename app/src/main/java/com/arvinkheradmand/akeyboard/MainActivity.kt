@@ -33,6 +33,8 @@ import com.arvinkheradmand.akeyboard.models.ModelPackage
 import com.arvinkheradmand.akeyboard.models.TinyAsrCatalog
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+import java.util.HashSet
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -47,6 +49,13 @@ class MainActivity : Activity() {
     private val modelProgress = ConcurrentHashMap<String, ProgressBar>()
     private val modelButtons = ConcurrentHashMap<String, Button>()
     private val cancelButtons = ConcurrentHashMap<String, Button>()
+    private val modelSizeLabels = ConcurrentHashMap<String, TextView>()
+    private val sizeChecks = Collections.synchronizedSet(HashSet<String>())
+    private lateinit var storageStatus: TextView
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +140,29 @@ class MainActivity : Activity() {
             languageRow.addView(button, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(5) })
         }
         preferences.addView(languageRow)
+
+        val appLanguageSection = section(getString(R.string.app_language_title))
+        val appLanguageRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        listOf(
+            "system" to getString(R.string.app_language_system),
+            "en" to getString(R.string.app_language_english),
+            "fa" to getString(R.string.app_language_persian),
+            "ar" to getString(R.string.app_language_arabic)
+        ).forEach { (code, title) ->
+            appLanguageRow.addView(Button(this).apply {
+                text = title
+                isAllCaps = false
+                setOnClickListener {
+                    KeyboardPreferences.setAppLanguage(this@MainActivity, code)
+                    recreate()
+                }
+            }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginEnd = dp(3) })
+        }
+        appLanguageSection.addView(appLanguageRow)
+
         val haptics = Switch(this).apply {
             text = getString(R.string.haptic_feedback)
             textSize = 15f
@@ -149,6 +181,18 @@ class MainActivity : Activity() {
             text = getString(R.string.speech_models_description)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setTextColor(Color.rgb(100, 108, 121))
+            setPadding(0, 0, 0, dp(12))
+        })
+        storageStatus = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(85, 94, 108))
+            setPadding(0, 0, 0, dp(12))
+        }
+        models.addView(storageStatus)
+        models.addView(TextView(this).apply {
+            text = getString(R.string.speech_models_license_warning)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(130, 91, 48))
             setPadding(0, 0, 0, dp(12))
         })
         TinyAsrCatalog.sharedAssets.forEach { addModelRow(models, it) }
@@ -222,6 +266,12 @@ class MainActivity : Activity() {
         cancelButtons[model.id] = cancel
         row.addView(title)
         row.addView(detail)
+        val sizeLabel = TextView(this).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(Color.rgb(105, 112, 124))
+        }
+        modelSizeLabels[model.id] = sizeLabel
+        row.addView(sizeLabel)
         row.addView(state)
         row.addView(progress)
         row.addView(actions)
@@ -252,9 +302,15 @@ class MainActivity : Activity() {
         downloads.execute {
             try {
                 val exactSize = installer.remoteSizeBytes(model.downloadUrl)
+                val required = exactSize?.let {
+                    it + maxOf(128L * 1024L * 1024L, it)
+                } ?: (128L * 1024L * 1024L)
+                if (modelDirectory().usableSpace < required) {
+                    throw IllegalStateException(getString(R.string.model_storage_insufficient))
+                }
                 main.post {
                     modelStatus[model.id]?.text = exactSize?.let {
-                        getString(R.string.model_download_size, formatMiB(it))
+                        getString(R.string.model_download_size, formatMB(it))
                     } ?: getString(R.string.model_size_from_transfer)
                 }
                 val installed = installer.downloadAndInstall(model, modelDirectory(), control) { progress ->
@@ -263,29 +319,34 @@ class MainActivity : Activity() {
                 main.post {
                     controls.remove(model.id)
                     cancelButtons[model.id]?.visibility = View.GONE
-                    modelStatus[model.id]?.text = getString(R.string.model_installed, formatMiB(installed.length()))
+                    modelStatus[model.id]?.text = getString(R.string.model_installed, formatMB(installed.length()))
                     modelProgress[model.id]?.visibility = View.GONE
                     refreshModelRow(model)
+                    refreshStorageStatus()
                 }
             } catch (_: DownloadPausedException) {
                 main.post {
                     modelStatus[model.id]?.text = getString(R.string.download_paused)
                     modelButtons[model.id]?.apply { isEnabled = true; text = getString(R.string.download_resume) }
                     cancelButtons[model.id]?.visibility = View.VISIBLE
+                    refreshStorageStatus()
                 }
             } catch (_: DownloadCancelledException) {
                 main.post {
                     controls.remove(model.id)
                     cancelButtons[model.id]?.visibility = View.GONE
-                    modelStatus[model.id]?.text = getString(R.string.download_cancelled)
                     refreshModelRow(model)
+                    modelStatus[model.id]?.text = getString(R.string.download_cancelled)
+                    refreshStorageStatus()
                 }
             } catch (error: Exception) {
                 main.post {
                     controls.remove(model.id)
                     cancelButtons[model.id]?.visibility = View.GONE
-                    modelStatus[model.id]?.text = error.message ?: getString(R.string.model_download_failed)
+                    modelProgress[model.id]?.visibility = View.GONE
                     refreshModelRow(model)
+                    modelStatus[model.id]?.text = getString(R.string.model_download_failed)
+                    refreshStorageStatus()
                 }
             }
         }
@@ -298,13 +359,13 @@ class MainActivity : Activity() {
             bar.progress = progress.percent
             modelStatus[model.id]?.text = getString(
                 R.string.model_progress,
-                formatMiB(progress.downloadedBytes),
-                formatMiB(progress.totalBytes),
+                formatMB(progress.downloadedBytes),
+                formatMB(progress.totalBytes),
                 progress.percent
             )
         } else {
             bar.isIndeterminate = true
-            modelStatus[model.id]?.text = getString(R.string.model_downloaded, formatMiB(progress.downloadedBytes))
+            modelStatus[model.id]?.text = getString(R.string.model_downloaded, formatMB(progress.downloadedBytes))
         }
         modelButtons[model.id]?.apply { isEnabled = true; text = getString(R.string.download_pause) }
         cancelButtons[model.id]?.visibility = View.VISIBLE
@@ -315,12 +376,14 @@ class MainActivity : Activity() {
         val installed = File(modelDirectory(), model.installedFileName)
         if (installed.isFile && installed.length() > 0L) {
             cancelButtons[model.id]?.visibility = View.GONE
-            modelStatus[model.id]?.text = getString(R.string.model_installed, formatMiB(installed.length()))
+            modelStatus[model.id]?.text = getString(R.string.model_installed, formatMB(installed.length()))
             modelButtons[model.id]?.text = getString(R.string.model_remove)
             modelButtons[model.id]?.isEnabled = true
             modelButtons[model.id]?.setOnClickListener {
                 installed.delete()
+                File(modelDirectory(), "${model.fileName}.part").delete()
                 refreshModelRow(model)
+                refreshStorageStatus()
             }
         } else {
             modelStatus[model.id]?.text = getString(R.string.model_not_installed)
@@ -331,8 +394,8 @@ class MainActivity : Activity() {
     }
 
     private fun modelDirectory(): File = File(filesDir, "models").apply { if (!exists()) mkdirs() }
-    private fun formatMiB(bytes: Long): String =
-        String.format(java.util.Locale.ROOT, "%.2f MB", bytes / 1_000_000.0)
+    private fun formatMB(bytes: Long): String =
+        String.format(java.util.Locale.ROOT, "%.2f", bytes / 1_000_000.0) + " " + getString(R.string.megabytes_unit)
 
     private fun section(title: String): LinearLayout {
         val card = LinearLayout(this).apply {
@@ -371,8 +434,49 @@ class MainActivity : Activity() {
                 else -> getString(R.string.language_english)
             }
         )
-        TinyAsrCatalog.sharedAssets.forEach { refreshModelRow(it) }
-        TinyAsrCatalog.speechPacks.forEach { refreshModelRow(it) }
+        TinyAsrCatalog.sharedAssets.forEach { refreshModelRow(it); refreshModelSize(it) }
+        TinyAsrCatalog.speechPacks.forEach { refreshModelRow(it); refreshModelSize(it) }
+        refreshStorageStatus()
+    }
+
+    private fun refreshModelSize(model: ModelPackage) {
+        val label = modelSizeLabels[model.id] ?: return
+        val prefs = getSharedPreferences("model_size_cache", Context.MODE_PRIVATE)
+        val key = "size_${model.id}"
+        val timeKey = "time_${model.id}"
+        val cached = prefs.getLong(key, -1L)
+        val cachedAt = prefs.getLong(timeKey, 0L)
+        val now = System.currentTimeMillis()
+        if (cached > 0L && now - cachedAt < 30L * 24L * 60L * 60L * 1000L) {
+            label.text = getString(R.string.model_download_size, formatMB(cached))
+            return
+        }
+        if (!sizeChecks.add(model.id)) return
+        label.text = getString(R.string.checking_model_size)
+        downloads.execute {
+            val size = try { installer.remoteSizeBytes(model.downloadUrl) } catch (_: Exception) { null }
+            if (size != null && size > 0L) {
+                prefs.edit().putLong(key, size).putLong(timeKey, now).apply()
+            }
+            sizeChecks.remove(model.id)
+            main.post {
+                label.text = if (size != null && size > 0L)
+                    getString(R.string.model_download_size, formatMB(size))
+                else getString(R.string.model_size_from_transfer)
+            }
+        }
+    }
+
+    private fun refreshStorageStatus() {
+        if (!::storageStatus.isInitialized) return
+        val directory = modelDirectory()
+        val used = directory.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        val available = directory.usableSpace
+        storageStatus.text = getString(
+            R.string.model_storage_summary,
+            formatMB(used),
+            formatMB(available)
+        )
     }
 
     private fun isKeyboardEnabled(): Boolean {

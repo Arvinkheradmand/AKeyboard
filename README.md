@@ -1,54 +1,52 @@
 # AKeyboard
 
-A responsive, offline-first Android input method inspired by the visual language and interaction patterns of iOS 26. This project is independent and is not affiliated with Apple.
+A responsive Android keyboard with original UI drawing inspired by the visual language of iOS 26. AKeyboard is an independent project and is not affiliated with Apple.
 
-## Project status
+## Features in the current implementation
 
-The repository was empty when implementation began. The first commit establishes the project and engineering constraints; feature completion is tracked explicitly rather than inferred from UI presence.
+- Kotlin Android Input Method Service with custom Canvas rendering.
+- English, Persian, and Arabic keyboard layouts.
+- RTL layout ordering for Persian and Arabic, localized digits and punctuation, symbol mode, shift, editor actions, and grapheme-aware deletion.
+- System light/dark keyboard appearance and optional haptic feedback.
+- Emoji categories, recent emoji history, local multilingual search (English, Persian, Arabic), and long-press skin-tone selection.
+- Offline TinyASR model manager with 38 grouped upstream ASR packs, shared speech assets, transfer progress, pause/resume/cancel/retry, exact size display where the server exposes a size, cached size metadata, storage summary, checksum verification, decompression validation, and atomic installation.
+- Streaming offline speech capture through AudioRecord and a pinned TinyASR Rust/JNI bridge. Partial text is composed in the active editor.
+- Microphone dictation is hidden and blocked in password fields.
+- App interface language selector: system, English, Persian, or Arabic.
+- No typed text or microphone audio is uploaded. Model downloads happen only after an explicit user action.
 
-- Minimum Android version: 5.0 (API 21).
-- Compile/target SDK baseline: Android 17 (API 37), the latest stable Android release verified on 2026-12-31. Android 18/API 38 is still beta and is not the release target.
-- Keyboard runtime: Kotlin, `InputMethodService`, and a responsive custom Canvas view.
-- Speech engine: the original Telegram TinyASR Rust implementation, integrated locally through JNI.
-- Emoji: Noto Color Emoji / Unicode metadata, subject to per-asset license and platform compatibility checks.
-- Privacy: typed text and microphone audio are not sent to a server.
+## Platform targets
 
-## Upstream research
+- Minimum Android version: 5.0 / API 21.
+- Compile and target SDK: API 37.
+- Java/Kotlin target: 17.
+- Native ABIs: arm64-v8a, armeabi-v7a, x86_64.
+- API 21 compatibility is a target that still requires device verification; it is not claimed as tested.
 
-Research was refreshed on 2026-12-31:
+## TinyASR upstream and model licensing
 
-- TinyASR source: https://github.com/dkaraush/tinyasr
-- TinyASR model repository: https://huggingface.co/TelegramMessenger/TinyASR
-- Noto Emoji: https://github.com/googlefonts/noto-emoji
-- Twemoji: https://github.com/twitter/twemoji
-- Apple iOS 26 keyboard and language behavior references: Apple Support iOS 26 guides and independent iOS 26 keyboard observations.
+- Rust engine: https://github.com/dkaraush/tinyasr
+- Model host: https://huggingface.co/TelegramMessenger/TinyASR
+- Native source revision: `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`.
+- Model revision: `444b8ff30da9237f4b0e9532bf483d158dde40cb`.
 
-### TinyASR integration constraints
+The app registers 38 grouped ASR packs. The registry lists 73 distinct base language codes; the upstream project describes 75 language/script variants. The native engine's loaded `Models::langs()` output is authoritative for each installed pack.
 
-The upstream C header and Rust API were inspected directly.
+The TinyASR source library is Apache-2.0. Model licensing metadata is inconsistent: the model card and model README state Apache-2.0, while the Hugging Face `models/` subtree displays a GPL-3.0 tag. Model weights are not bundled in APKs or redistributed by this repository. Downloads are fetched directly from the upstream host after explicit user action. Do not redistribute model weights until the upstream owner resolves the discrepancy.
 
-- Audio input is mono, 16 kHz, float PCM in [-1, 1].
-- A recognition session accepts exactly one language code. It does not select among multiple languages.
-- Automatic selection must run TinyLID first, then create a session using the selected code.
-- Streaming sessions provide partial/commit/end-of-turn events; a separate full-context transcription API is available.
-- The engine includes Silero VAD support and can load ASR/VAD assets from files.
-- Upstream advertises 75 languages and script variants; the runtime model repository contains shared language packs, not one model per language. The manifest must be generated from verified upstream package metadata, never by assuming one file per language.
-- Current upstream Cargo metadata, README and LICENSE identify Apache-2.0. Re-check the exact upstream revision and any model-host metadata before redistributing binaries. Keep the upstream license and attribution notices.
+## Build and verification
 
-### Android compatibility policy
+See [docs/BUILD.md](docs/BUILD.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).
 
-API 21 is the declared minimum for the app shell and keyboard. Native ABI availability and each optional feature must be verified independently. No feature is declared compatible merely because the APK installs. Android 17/API 37 is the stable target; Android 18/API 38 was beta at the research date.
+The Android workflow is manual-dispatch only. It builds native libraries for the declared ABIs, assembles debug and release-validation APKs, runs unit tests, and uploads the APKs as an artifact. The release-validation APK uses the debug signing key so it can be installed for testing; it is not suitable for publishing. Production publishing requires a private key controlled by the project owner.
 
-## Build
+## Privacy and permissions
 
-See [docs/BUILD.md](docs/BUILD.md) for the pinned toolchain and build commands. The current CI pipeline builds a debug APK and runs unit tests. A signed production release is blocked until a release signing key is configured securely; never commit a keystore or its passwords.
+The keyboard requires no network access for ordinary typing. Microphone permission is used only for offline dictation. Audio is held in memory during recognition and is not written to disk. Typed content is not logged, stored, or transmitted. Android backup and cleartext network traffic are disabled. Password fields do not expose dictation.
 
-The keyboard shell, native speech bridge, microphone capture pipeline, and model installer are under active implementation. Do not treat the current debug APK as a finished production keyboard.
+## Attribution
 
-## Privacy
+- Noto Color Emoji: Google Fonts / Noto Emoji, SIL Open Font License 1.1.
+- TinyASR: see the source and model licensing distinction above.
 
-The keyboard requires no network access for typing. Network access is only used by explicitly initiated model downloads and updates. Model downloads must be checksum-verified and installed atomically. No typed content or microphone recordings are uploaded.
-
-## Licensing
-
-See `THIRD_PARTY_NOTICES.md` for upstream attributions and license boundaries. Do not redistribute Apple assets, Apple Color Emoji, or proprietary iOS resources.
+No Apple Color Emoji font, proprietary keyboard artwork, screenshots, or extracted system assets are redistributed.

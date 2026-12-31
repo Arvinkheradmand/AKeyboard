@@ -1,13 +1,14 @@
-name: Android CI
+name: Android validation
 
 on:
-  push:
-    branches: ["feature/**"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: akeyboard-final-validation
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -22,8 +23,10 @@ jobs:
         with:
           packages: platform-tools
       - name: Install Android SDK and NDK
-        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;28.2.13676358"
-      - name: Configure Android NDK path
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "platforms;android-37" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - name: Configure Android NDK
         run: echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Download and verify Noto Color Emoji
         run: |
@@ -38,20 +41,24 @@ jobs:
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
           cargo install cargo-ndk --locked
-      - name: Build TinyASR JNI libraries
+      - name: Build native TinyASR libraries
         working-directory: native
-        run: |
-          cargo ndk --platform 21 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
+        run: cargo ndk --platform 21 -t arm64-v8a -t armeabi-v7a -t x86_64 -o ../app/src/main/jniLibs build --release
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.9.3"
+          gradle-version: "9.6.0"
       - name: Assemble debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Assemble installable release-validation APK
+        run: gradle --no-daemon :app:assembleRelease
       - name: Run unit tests
         run: gradle --no-daemon :app:testDebugUnitTest
-      - name: Upload APK
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: akeyboard-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: akeyboard-android-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 14

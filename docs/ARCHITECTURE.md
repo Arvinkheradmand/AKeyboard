@@ -2,23 +2,36 @@
 
 ## Runtime layers
 
-1. Android IME service: owns the system keyboard lifecycle and communicates only through the current `InputConnection`.
-2. Keyboard presentation: responsive custom Canvas view; key geometry is computed from available width and height, not a screenshot bitmap.
-3. Input behavior: Unicode-aware insertion/deletion, editor-action handling, language/layout state.
-4. Speech module (next integration stage): Rust TinyASR runtime behind JNI; one serialized engine owner thread; model/session lifetimes must never cross that owner.
-5. Model manager (next integration stage): immutable manifest, HTTPS download, streaming SHA-256, temporary file, fsync, atomic rename, and package-level deduplication.
-6. Emoji subsystem (next integration stage): Unicode metadata and font fallback; grapheme/ZWJ sequences are inserted as intact strings.
+1. **IME service**: owns the Android input-method lifecycle and interacts with the host editor through `InputConnection`.
+2. **Keyboard rendering**: responsive Canvas drawing; key geometry is recomputed from actual dimensions and orientation.
+3. **Input behavior**: English, Persian, Arabic, RTL row ordering, localized digits and punctuation, symbol mode, shift, editor actions, and grapheme-aware deletion.
+4. **Emoji**: categories, recent history, local multilingual search, and long-press skin-tone selection. Emoji sequences are inserted as complete Unicode strings.
+5. **Preferences and app locale**: keyboard language, application language, haptics, and recent emoji are stored locally. Typed words are not persisted.
+6. **Model manager**: user-initiated HTTPS downloads, range resume, runtime checksum verification, gzip validation, bounded expansion, private storage, and atomic installation.
+7. **Speech capture**: `AudioRecord` captures mono 16 kHz audio in memory. Partial/final recognition is passed to the host editor using composing/commit operations.
+8. **Native engine**: pinned TinyASR Rust crate through JNI. One serialized worker owns model/session lifecycle and optional TinyLID detection.
+
+## Threading and lifecycle
+
+- Native model/session calls are serialized on one worker.
+- A second capture cannot start while the first is still active.
+- Stop interrupts the recorder; cleanup releases it in every path.
+- A session is destroyed before its model handle.
+- If TinyLID cannot load, dictation falls back to the selected keyboard language.
+- Lifecycle stops discard unfinished recognition; password fields never expose dictation.
 
 ## Compatibility
 
-- App and IME baseline: API 21.
-- Newer window-inset and edge-to-edge APIs must be version-gated.
-- Runtime speech support is ABI- and device-memory-dependent and will be listed separately from IME support.
-- Android 18/API 38 remains a preview at the research date; release builds target stable API 37.
+- Minimum Android API: 21.
+- Target/compile SDK: 37.
+- JNI libraries use legacy packaging for older Android versions.
+- Declared native ABIs: arm64-v8a, armeabi-v7a, x86_64.
+- API 21 and every ABI remain subject to the final CI and device matrix.
 
 ## Privacy boundaries
 
-- The keyboard must not log, persist, or transmit text typed into third-party apps.
-- Audio buffers stay in process memory and are discarded after recognition.
-- Network is only used after an explicit user action to fetch or update model files.
-- The IME service does not request broad storage access.
+- No typed text is logged, stored, or transmitted.
+- Audio buffers remain in process memory and are discarded after recognition.
+- Network is used only for explicit model downloads.
+- No broad storage permission is requested.
+- Android backup and cleartext network traffic are disabled.
