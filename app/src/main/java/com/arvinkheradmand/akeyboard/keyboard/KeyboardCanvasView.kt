@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
+import android.view.HapticFeedbackConstants
 import android.view.View
 import kotlin.math.max
 import kotlin.math.min
@@ -137,6 +138,7 @@ class KeyboardCanvasView(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 pressed = keys.firstOrNull { it.rect.contains(event.x, event.y) }
+                if (pressed != null) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 invalidate()
                 return true
             }
