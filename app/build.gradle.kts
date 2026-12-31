@@ -192,3 +192,60 @@ val downloadScriptFonts by tasks.registering {
 tasks.named("preBuild").configure {
     dependsOn(importKeyboardLayouts, downloadVazirmatnFonts, downloadScriptFonts)
 }
+
+val downloadEmojiAnnotations by tasks.registering {
+    // Unicode CLDR 48.2.0, immutable release tag. The annotation data contains
+    // localized names and keywords for the standard emoji repertoire.
+    val revision = "bb334e8d6250c9363e957e131bf7e6d08ec72f91"
+    val languages = listOf("en", "fa", "ar")
+    val outputDirectory = file("src/main/assets/emoji")
+    val outputsList = languages.map { file("src/main/assets/emoji/annotations-$it.json") }
+    val licenseFile = file("src/main/assets/emoji/CLDR-LICENSE.txt")
+    outputs.files(outputsList + licenseFile)
+    outputs.upToDateWhen { outputsList.all { it.isFile && it.length() > 10_000L } && licenseFile.isFile }
+
+    doLast {
+        outputDirectory.mkdirs()
+        fun download(url: String, target: File, minimumBytes: Long) {
+            if (target.isFile && target.length() >= minimumBytes) return
+            val temporary = File(target.parentFile, target.name + ".part")
+            var failure: Exception? = null
+            repeat(4) { attempt ->
+                try {
+                    val connection = java.net.URL(url).openConnection().apply {
+                        connectTimeout = 20_000
+                        readTimeout = 90_000
+                        setRequestProperty("User-Agent", "AKeyboard-CLDR-provisioner/1.0")
+                    }
+                    connection.getInputStream().use { input ->
+                        temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                    }
+                    require(temporary.length() >= minimumBytes) { "Incomplete CLDR file: " + target.name }
+                    val prefix = temporary.inputStream().bufferedReader(Charsets.UTF_8).use { it.readLine() }
+                    require(prefix?.contains("annotations") == true) { "Invalid CLDR JSON: " + target.name }
+                    if (target.exists() && !target.delete()) throw java.io.IOException("Cannot replace " + target.name)
+                    if (!temporary.renameTo(target)) throw java.io.IOException("Cannot install " + target.name)
+                    return
+                } catch (error: Exception) {
+                    failure = error
+                    temporary.delete()
+                    if (attempt < 3) Thread.sleep(1000L * (attempt + 1))
+                }
+            }
+            throw GradleException("Unable to provision CLDR annotation data " + target.name, failure)
+        }
+        languages.forEach { language ->
+            download(
+                "https://raw.githubusercontent.com/unicode-org/cldr-json/$revision/cldr-json/cldr-annotations-full/annotations/$language/annotations.json",
+                file("src/main/assets/emoji/annotations-$language.json"),
+                10_000L
+            )
+        }
+        download(
+            "https://raw.githubusercontent.com/unicode-org/cldr-json/$revision/LICENSE",
+            licenseFile,
+            1_000L
+        )
+    }
+}
+tasks.named("preBuild").configure { dependsOn(downloadEmojiAnnotations) }

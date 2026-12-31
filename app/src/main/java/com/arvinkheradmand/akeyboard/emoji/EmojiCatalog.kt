@@ -1,5 +1,9 @@
 package com.arvinkheradmand.akeyboard.emoji
 
+import android.content.Context
+import org.json.JSONObject
+import java.util.Locale
+
 data class EmojiCategory(
     val label: String,
     val icon: String,
@@ -7,11 +11,16 @@ data class EmojiCategory(
 )
 
 /**
- * Unicode strings are kept intact so variation selectors, flags, modifiers and ZWJ sequences
- * are inserted as one text value. The catalog is grouped for the keyboard picker.
+ * Unicode emoji sequences and localized names are loaded from the pinned CLDR
+ * annotation dataset. Every entry is kept as a complete Unicode string, so
+ * flags, keycaps, variation selectors, modifiers and ZWJ sequences stay intact.
  */
 object EmojiCatalog {
-    val categories = listOf(
+    private val lock = Any()
+    @Volatile private var initialized = false
+    private val localizedAnnotations = HashMap<String, Map<String, String>>()
+
+    private val curated = listOf(
         EmojiCategory("Recent", "🕘", listOf("😀", "😂", "🥰", "❤️", "👍", "🙏", "🔥", "🎉")),
         EmojiCategory("Smileys", "😀", listOf(
             "😀","😃","😄","😁","😆","😅","😂","🤣","🥲","☺️","😊","😇","🙂","🙃","😉","😌",
@@ -20,15 +29,14 @@ object EmojiCatalog {
             "😩","🥺","😢","😭","😤","😠","😡","🤬","🤯","😳","🥵","🥶","😱","😨","😰","😥",
             "😓","🫣","🤗","🫡","🤔","🫢","🤭","🤫","🤥","😶","😶‍🌫️","😐","😑","😬","🫠","🙄",
             "😯","😦","😧","😮","😲","🥱","😴","🤤","😪","😵","😵‍💫","🫥","🤐","🥴","🤢","🤮",
-            "🤧","😷","🤒","🤕","🤑","🤠","😈","👿","👹","👺","💀","☠️","👻","👽","👾","🤖",
-            "💩","😺","😸","😹","😻","😼","😽","🙀","😿","😾"
+            "🤧","😷","🤒","🤕","🤑","🤠","😈","👿","👹","👺","💀","☠️","👻","👽","👾","🤖","💩"
         )),
         EmojiCategory("People", "👋", listOf(
             "👋","🤚","🖐️","✋","🖖","🫱","🫲","🫳","🫴","👌","🤌","🤏","✌️","🤞","🫰","🤟",
             "🤘","🤙","👈","👉","👆","🖕","👇","☝️","👍","👎","✊","👊","🤛","🤜","👏","🙌",
             "👐","🤲","🙏","💅","🤳","💪","🦾","🦿","🦵","🦶","👂","🦻","👃","🧠","🫀","🫁",
-            "🦷","🦴","👀","👁️","👅","👄","💋","👶","🧒","👦","👧","🧑","👨","👩","🧓","👴",
-            "👵","🙍","🙎","🙅","🙆","💁","🙋","🧏","🙇","🤦","🤷","🧑‍⚕️","👩‍⚕️","👨‍⚕️",
+            "🦷","🦴","👀","👁️","👅","👄","💋","👶","🧒","👦","👧","🧑","👨","👩","🧓","👴","👵",
+            "🙍","🙎","🙅","🙆","💁","🙋","🧏","🙇","🤦","🤷","🧑‍⚕️","👩‍⚕️","👨‍⚕️",
             "🧑‍🎓","👩‍🎓","👨‍🎓","🧑‍🏫","👩‍🏫","👨‍🏫","🧑‍⚖️","👩‍⚖️","👨‍⚖️",
             "🧑‍🌾","👩‍🌾","👨‍🌾","🧑‍🍳","👩‍🍳","👨‍🍳","🧑‍🔧","👩‍🔧","👨‍🔧",
             "🧑‍💻","👩‍💻","👨‍💻","🧑‍🚀","👩‍🚀","👨‍🚀","🧑‍🚒","👩‍🚒","👨‍🚒",
@@ -50,12 +58,12 @@ object EmojiCatalog {
         EmojiCategory("Food", "🍎", listOf(
             "🍇","🍈","🍉","🍊","🍋","🍋‍🟩","🍌","🍍","🥭","🍎","🍏","🍐","🍑","🍒","🍓","🫐",
             "🥝","🍅","🫒","🥥","🥑","🍆","🥔","🥕","🌽","🌶️","🫑","🥒","🥬","🥦","🧄","🧅",
-            "🥜","🫘","🌰","🫚","🫛","🍄","🥐","🥯","🍞","🥖","🥨","🧀","🥚","🍳","🧈","🥞",
-            "🧇","🥓","🥩","🍗","🍖","🦴","🌭","🍔","🍟","🍕","🫓","🥪","🥙","🧆","🌮","🌯",
-            "🫔","🥗","🥘","🫕","🥫","🍝","🍜","🍲","🍛","🍣","🍱","🥟","🦪","🍤","🍙","🍚",
-            "🍘","🍥","🥠","🥮","🍢","🍡","🍧","🍨","🍦","🥧","🧁","🍰","🎂","🍮","🍭","🍬",
-            "🍫","🍿","🍩","🍪","🌰","🥛","🍼","☕","🫖","🍵","🧃","🥤","🧋","🍶","🍺","🍻",
-            "🥂","🍷","🥃","🍸","🍹","🧉","🍾","🧊","🥄","🍴","🍽️","🥣","🥡","🥢","🧂"
+            "🥜","🫘","🌰","🫚","🫛","🥐","🥯","🍞","🥖","🥨","🧀","🥚","🍳","🧈","🥞","🧇",
+            "🥓","🥩","🍗","🍖","🌭","🍔","🍟","🍕","🫓","🥪","🥙","🧆","🌮","🌯","🫔","🥗",
+            "🥘","🫕","🥫","🍝","🍜","🍲","🍛","🍣","🍱","🥟","🍤","🍙","🍚","🍘","🍥","🥠",
+            "🥮","🍢","🍡","🍧","🍨","🍦","🥧","🧁","🍰","🎂","🍮","🍭","🍬","🍫","🍿","🍩",
+            "🍪","🥛","🍼","☕","🫖","🍵","🧃","🥤","🧋","🍶","🍺","🍻","🥂","🍷","🥃","🍸",
+            "🍹","🧉","🍾","🧊","🥄","🍴","🍽️","🥣","🥡","🥢","🧂"
         )),
         EmojiCategory("Travel", "🚗", listOf(
             "🚗","🚕","🚙","🚌","🚎","🏎️","🚓","🚑","🚒","🚐","🛻","🚚","🚛","🚜","🛵","🏍️",
@@ -69,27 +77,27 @@ object EmojiCatalog {
         )),
         EmojiCategory("Activities", "⚽", listOf(
             "⚽","🏀","🏈","⚾","🥎","🎾","🏐","🏉","🥏","🎱","🪀","🏓","🏸","🏒","🏑","🥍",
-            "🏏","🪃","🥅","⛳","🪁","🎣","🤿","🥊","🥋","🎽","🛹","🛼","🛷","⛸️","🥌",
-            "🎿","⛷️","🏂","🪂","🏋️","🤼","🤸","⛹️","🤺","🤾","🏌️","🏇","🧘","🏄","🏊","🚣",
+            "🏏","🪃","🥅","⛳","🪁","🎣","🤿","🥊","🥋","🎽","🛹","🛼","🛷","⛸️","🥌","🎿",
+            "⛷️","🏂","🪂","🏋️","🤼","🤸","⛹️","🤺","🤾","🏌️","🏇","🧘","🏄","🏊","🚣",
             "🧗","🚵","🚴","🏆","🥇","🥈","🥉","🏅","🎖️","🏵️","🎗️","🎫","🎟️","🎪","🤹","🎭",
             "🩰","🎨","🎬","🎤","🎧","🎼","🎹","🥁","🪘","🎷","🎺","🪗","🎸","🪕","🎻","🪇",
-            "🎲","♟️","🎯","🎳","🎮","🕹️","🧩","🪅","🪩","🎰","🎴","🃏","🀄","🎊","🎉","🎈",
-            "🎁","🎀","🎄","🎃","🎑","🧧","🎆","🎇","✨","🎍","🎋"
+            "🎲","♟️","🎯","🎳","🎮","🕹️","🧩","🪅","🪩","🎴","🃏","🀄","🎊","🎉","🎈","🎁",
+            "🎀","🎄","🎃","🎑","🧧","🎆","🎇","✨","🎍","🎋"
         )),
         EmojiCategory("Objects", "💡", listOf(
             "⌚","📱","📲","💻","⌨️","🖥️","🖨️","🖱️","🖲️","🕹️","🗜️","💽","💾","💿","📀","📼",
             "📷","📸","📹","🎥","📽️","🎞️","📞","☎️","📟","📠","📺","📻","🎙️","🎚️","🎛️","🧭",
-            "⏱️","⏲️","⏰","🕰️","⌛","⏳","📡","🔋","🪫","🔌","💡","🔦","🕯️","🪔","🧯","🛢️",
+            "⏱️","⏲️","⏰","🕰️","⌛","⏳","📡","🔋","🪫","🔌","💡","🔦","🕯️","🪔","🧯",
             "💸","💵","💴","💶","💷","🪙","💰","💳","🧾","💎","⚖️","🪜","🧰","🪛","🔧","🔨",
-            "⚒️","🛠️","⛏️","🪚","🔩","⚙️","🪤","🧱","⛓️","🧲","🪃","🛡️",
-            "🔧","🔑","🗝️","🔒","🔓","🔏","🔐","🔍","🔎","🕳️","🪞","🪟","🛏️","🛋️","🪑","🚪",
-            "🪠","🚽","🪥","🧴","🧷","🧹","🧺","🧻","🪣","🧼","🫧","🪒","🧽","🧯","🛒","🚬",
-            "⚰️","🪦","⚱️","🧿","🪬","🗿","🪧","🪪","📦","📫","📪","📬","📭","📮","🗳️","✉️",
-            "📩","📨","📧","💌","📥","📤","📦","📯","📜","📃","📄","📑","🧾","📊","📈","📉",
-            "🗒️","🗓️","📆","📅","🗑️","📇","🗃️","🗂️","📁","📂","🗄️","📋","📌","📍","✂️","🖇️",
-            "📎","🖊️","🖋️","✒️","🖌️","🖍️","📝","✏️","🔍","🔖","📚","📖","📒","📓","📔","📕",
-            "📗","📘","📙","📚","🔗","🧮","📐","📏","🧪","🧫","🧬","🔬","🔭","📡","💉","🩹",
-            "🩺","🩻","🩼","🩸","💊","🧸","🪆","🪅","🪄","🎈","🎀","🎁"
+            "⚒️","🛠️","⛏️","🪚","🔩","⚙️","🪤","🧱","⛓️","🧲","🛡️","🔑","🗝️","🔒","🔓",
+            "🔏","🔐","🔍","🔎","🕳️","🪞","🪟","🛏️","🛋️","🪑","🚪","🪠","🚽","🪥","🧴",
+            "🧷","🧹","🧺","🧻","🪣","🧼","🫧","🪒","🧽","🛒","⚰️","🪦","⚱️","🧿","🪬",
+            "🗿","🪧","🪪","📦","📫","📪","📬","📭","📮","🗳️","✉️","📩","📨","📧","💌",
+            "📥","📤","📯","📜","📃","📄","📑","📊","📈","📉","🗒️","🗓️","📆","📅","🗑️",
+            "📇","🗃️","🗂️","📁","📂","🗄️","📋","📌","📍","✂️","🖇️","📎","🖊️","🖋️","✒️",
+            "🖌️","🖍️","📝","✏️","🔖","📚","📖","📒","📓","📔","📕","📗","📘","📙","🔗",
+            "🧮","📐","📏","🧪","🧫","🧬","🔬","🔭","💉","🩹","🩺","🩻","🩼","🩸","💊","🧸",
+            "🪆","🪄"
         )),
         EmojiCategory("Symbols", "❤️", listOf(
             "❤️","🩷","🧡","💛","💚","💙","🩵","💜","🤎","🖤","🩶","🤍","💔","❤️‍🔥","❤️‍🩹","❣️",
@@ -116,70 +124,121 @@ object EmojiCatalog {
             "🇱🇻","🇪🇪","🇷🇴","🇧🇬","🇭🇷","🇷🇸","🇸🇮","🇸🇰","🇨🇿","🇭🇺","🇲🇹","🇨🇾","🇱🇺","🇲🇨","🇦🇩","🇸🇲"
         ))
     )
-    private val searchTerms = mapOf(
-        "😀" to "smile happy خنده لبخند ابتسامة سعيد",
-        "😂" to "laugh funny خنده گریه ضحك",
-        "🥰" to "love heart عشق دوست داشتن حب",
-        "❤️" to "heart love قلب عشق",
-        "👍" to "thumb up like تایید موافق اعجاب",
-        "🙏" to "pray thanks خواهش ممنون دعا شكرا",
-        "🔥" to "fire آتش نار نار",
-        "🎉" to "party جشن حفلة",
-        "🐱" to "cat گربه قط",
-        "🐶" to "dog سگ كلب",
-        "🐼" to "panda پاندا باندا",
-        "🦁" to "lion شیر أسد",
-        "🐸" to "frog قورباغه ضفدع",
-        "🦋" to "butterfly پروانه فراشة",
-        "🌹" to "rose گل رز وردة",
-        "🌸" to "flower گل شکوفه زهرة",
-        "🌞" to "sun خورشید شمس",
-        "🌙" to "moon ماه قمر",
-        "⭐" to "star ستاره نجم",
-        "☁️" to "cloud ابر سحابة",
-        "🌈" to "rainbow رنگین کمان قوس قزح",
-        "🍎" to "apple سیب تفاح",
-        "🍌" to "banana موز موز",
-        "🍕" to "pizza پیتزا بيتزا",
-        "🍔" to "burger همبرگر برغر",
-        "🍟" to "fries سیب زمینی بطاطس",
-        "🍓" to "strawberry توت فرنگی فراولة",
-        "🍉" to "watermelon هندوانه بطيخ",
-        "⚽" to "football soccer فوتبال كرة القدم",
-        "🏀" to "basketball بسکتبال كرة السلة",
-        "🎾" to "tennis تنیس تنس",
-        "🏆" to "trophy جام كأس",
-        "🎮" to "game بازی لعبة",
-        "🎵" to "music موسیقی موسيقى",
-        "🎸" to "guitar گیتار غيتار",
-        "📱" to "phone موبایل تلفن هاتف",
-        "💻" to "computer laptop کامپیوتر حاسوب",
-        "📚" to "books کتاب کتاب‌ها كتب",
-        "✏️" to "pencil مداد قلم",
-        "🚗" to "car ماشین خودرو سيارة",
-        "✈️" to "airplane هواپیما طائرة",
-        "🚲" to "bike دوچرخه دراجة",
-        "🏠" to "house خانه منزل",
-        "🏫" to "school مدرسه مدرسة",
-        "💡" to "idea light لامپ ایده مصباح",
-        "🎁" to "gift present هدیه هدية",
-        "☕" to "coffee قهوه قهوة",
-        "💧" to "water آب ماء",
-        "🌍" to "earth world زمین جهان أرض عالم",
-        "🇮🇷" to "iran ایران إيران",
-        "🇬🇧" to "uk britain england بریتانیا انگلیس بريطانيا",
-        "🇺🇸" to "usa america آمریکا امريكا"
-    )
+
+    @Volatile private var categoriesSnapshot: List<EmojiCategory> = curated
+    val categories: List<EmojiCategory> get() = categoriesSnapshot
+    private val knownEmoji = HashSet<String>()
+
+    fun initialize(context: Context) {
+        if (initialized) return
+        synchronized(lock) {
+            if (initialized) return
+            val byLocale = HashMap<String, MutableMap<String, String>>()
+            listOf("en", "fa", "ar").forEach { language ->
+                try {
+                    val raw = context.assets.open("emoji/annotations-$language.json")
+                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val entries = JSONObject(raw).getJSONObject("annotations")
+                        .getJSONObject("annotations")
+                    val terms = HashMap<String, String>(entries.length())
+                    val iterator = entries.keys()
+                    while (iterator.hasNext()) {
+                        val emoji = iterator.next()
+                        if (!isEmojiSequence(emoji)) continue
+                        val item = entries.optJSONObject(emoji) ?: continue
+                        val words = ArrayList<String>()
+                        item.optJSONArray("tts")?.let { values ->
+                            for (i in 0 until values.length()) words += values.optString(i)
+                        }
+                        item.optJSONArray("default")?.let { values ->
+                            for (i in 0 until values.length()) words += values.optString(i)
+                        }
+                        if (words.isNotEmpty()) terms[emoji] = words.joinToString(" ").lowercase(Locale.ROOT)
+                    }
+                    byLocale[language] = terms
+                } catch (_: Exception) {
+                    // The curated offline catalog remains available if an asset is missing.
+                }
+            }
+            localizedAnnotations.clear()
+            localizedAnnotations.putAll(byLocale)
+            val all = LinkedHashMap<String, MutableList<String>>()
+            curated.drop(1).forEach { category -> all.getOrPut(category.label) { mutableListOf() }.addAll(category.emojis) }
+            val annotations = byLocale["en"].orEmpty()
+            annotations.keys.forEach { emoji ->
+                val category = categoryFor(emoji)
+                all.getOrPut(category.first) { mutableListOf() }.add(emoji)
+            }
+            val rebuilt = mutableListOf(curated.first())
+            curated.drop(1).forEach { category ->
+                rebuilt += category.copy(emojis = all[category.label].orEmpty().distinct())
+            }
+            listOf("Smileys", "People", "Animals", "Food", "Travel", "Activities", "Objects", "Symbols", "Flags").forEach { name ->
+                if (name !in rebuilt.map { it.label }) {
+                    val icon = curated.firstOrNull { it.label == name }?.icon ?: "✨"
+                    rebuilt += EmojiCategory(name, icon, all[name].orEmpty().distinct())
+                }
+            }
+            categoriesSnapshot = rebuilt
+            knownEmoji.clear()
+            rebuilt.forEach { category -> knownEmoji.addAll(category.emojis) }
+            initialized = true
+        }
+    }
 
     fun search(query: String, language: String): List<String> {
-        val normalized = query.trim().lowercase()
+        val normalized = query.trim().lowercase(Locale.ROOT)
         if (normalized.isEmpty()) return emptyList()
-        return categories.flatMap { it.emojis }.distinct().filter { emoji ->
-            val terms = searchTerms[emoji].orEmpty().lowercase()
-            val categoryMatch = categories.any { category ->
-                emoji in category.emojis && category.label.lowercase().contains(normalized)
+        val locale = Locale.forLanguageTag(language.replace('_', '-')).language.lowercase(Locale.ROOT)
+        val localized = localizedAnnotations[locale].orEmpty()
+        val english = localizedAnnotations["en"].orEmpty()
+        val all = LinkedHashSet<String>()
+        val ranked = ArrayList<Pair<Int, String>>()
+        (localized.keys + english.keys).distinct().forEach { emoji ->
+            val terms = localized[emoji] ?: english[emoji].orEmpty()
+            if (terms.contains(normalized)) {
+                val score = if (terms.startsWith(normalized)) 0 else if (terms.split(' ').any { it == normalized }) 1 else 2
+                ranked += score to emoji
             }
-            terms.contains(normalized) || categoryMatch || emoji.contains(normalized)
+        }
+        ranked.sortedBy { it.first }.forEach { all += it.second }
+        if (all.isEmpty()) {
+            categoriesSnapshot.drop(1).forEach { category ->
+                if (category.label.lowercase(Locale.ROOT).contains(normalized)) all.addAll(category.emojis)
+            }
+        }
+        return all.toList()
+    }
+
+    private fun isEmojiSequence(value: String): Boolean {
+        if (value.isEmpty()) return false
+        if (value.contains('\u20E3')) return true
+        var index = 0
+        while (index < value.length) {
+            val cp = Character.codePointAt(value, index)
+            if (cp == 0xFE0F || cp in 0x1F000..0x1FAFF ||
+                cp in 0x2600..0x27BF || cp in 0x2300..0x23FF ||
+                cp in 0x1F1E6..0x1F1FF) return true
+            index += Character.charCount(cp)
+        }
+        return false
+    }
+
+    private fun categoryFor(value: String): Pair<String, String> {
+        val first = value.codePointAt(0)
+        return when {
+            first in 0x1F1E6..0x1F1FF || first == 0x1F3F4 -> "Flags" to "🏳️"
+            first in 0x1F600..0x1F64F || first in 0x1F910..0x1F92F ||
+                first in 0x1F970..0x1F97F || first in 0x1F9D0..0x1F9FF -> "Smileys" to "😀"
+            first in 0x1F466..0x1F9DD || first in 0x1FAF0..0x1FAF8 -> "People" to "👋"
+            first in 0x1F400..0x1F43F || first in 0x1F980..0x1F9AE ||
+                first in 0x1FAB0..0x1FABA || first in 0x1F330..0x1F343 -> "Animals" to "🐻"
+            first in 0x1F345..0x1F37F || first in 0x1F950..0x1F96F ||
+                first in 0x1F32D..0x1F32F || first in 0x1FAD0..0x1FADF -> "Food" to "🍎"
+            first in 0x1F680..0x1F6FF || first in 0x1F3D0..0x1F3F0 -> "Travel" to "🚗"
+            first in 0x1F3A0..0x1F3CF || first in 0x1F3F8..0x1F3FF -> "Activities" to "⚽"
+            first in 0x1F4A0..0x1F53D || first in 0x1F5A4..0x1F5FF -> "Objects" to "💡"
+            else -> "Symbols" to "❤️"
         }
     }
 }
