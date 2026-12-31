@@ -54,6 +54,8 @@ internal object KeyboardFontResolver {
             script == "Hebr" -> "NotoSansHebrew"
             script == "Armn" -> "NotoSansArmenian"
             script == "Geor" -> "NotoSansGeorgian"
+            languageCode == "ku" && script == "Latn" -> "system"
+            languageCode == "zh" && locale.country.uppercase(Locale.ROOT) in setOf("TW", "HK", "MO") -> "NotoSansTC"
             else -> scriptFonts[languageCode] ?: "system"
         }
 

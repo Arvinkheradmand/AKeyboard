@@ -125,6 +125,7 @@ val downloadScriptFonts by tasks.registering {
         "NotoSansKR.ttf" to "ofl/notosanskr/NotoSansKR[wght].ttf",
         "NotoSansJP.ttf" to "ofl/notosansjp/NotoSansJP[wght].ttf",
         "NotoSansSC.ttf" to "ofl/notosanssc/NotoSansSC[wght].ttf",
+        "NotoSansTC.ttf" to "ofl/notosanstc/NotoSansTC[wght].ttf",
         "NotoSansHebrew.ttf" to "ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf",
         "NotoSansArmenian.ttf" to "ofl/notosansarmenian/NotoSansArmenian[wdth,wght].ttf",
         "NotoSansGeorgian.ttf" to "ofl/notosansgeorgian/NotoSansGeorgian[wdth,wght].ttf"
