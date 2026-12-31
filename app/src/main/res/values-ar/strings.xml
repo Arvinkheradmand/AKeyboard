@@ -86,4 +86,15 @@
     <string name="personalized_predictions">تعلّم اقتراح الكلمة التالية خلال الجلسة الحالية</string>
     <string name="voice_typing_enabled">الكتابة الصوتية</string>
 
+    <string name="clipboard_policy_description">يُحفظ سجل الحافظة بشكل خاص على هذا الجهاز، وتنتهي صلاحيته تلقائياً بعد خمس ساعات، ويُعطّل في الحقول الحساسة.</string>
+    <string name="clipboard_search">البحث في سجل الحافظة</string>
+    <string name="clipboard_clear_all">مسح الكل</string>
+    <string name="clipboard_empty_item">عنصر فارغ في الحافظة</string>
+    <string name="clipboard_item_details">%1$d حرفاً · %2$s</string>
+    <string name="clipboard_preview">معاينة الحافظة</string>
+    <string name="clipboard_paste">لصق</string>
+    <string name="clipboard_copy">نسخ</string>
+    <string name="clipboard_delete_confirm">هل تريد حذف عنصر الحافظة هذا؟</string>
+    <string name="clipboard_delete">حذف</string>
+    <string name="clipboard_clear_confirm">هل تريد مسح سجل الحافظة بالكامل؟</string>
 </resources>

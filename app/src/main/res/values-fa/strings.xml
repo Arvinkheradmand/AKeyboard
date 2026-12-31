@@ -86,4 +86,15 @@
     <string name="personalized_predictions">یادگیری پیشنهاد واژهٔ بعدی در همین نشست</string>
     <string name="voice_typing_enabled">تایپ صوتی</string>
 
+    <string name="clipboard_policy_description">تاریخچهٔ کلیپ‌بورد به‌صورت خصوصی روی این دستگاه ذخیره می‌شود، پس از پنج ساعت به‌طور خودکار منقضی می‌شود و در فیلدهای حساس غیرفعال است.</string>
+    <string name="clipboard_search">جست‌وجو در تاریخچهٔ کلیپ‌بورد</string>
+    <string name="clipboard_clear_all">پاک‌کردن همه</string>
+    <string name="clipboard_empty_item">مورد خالی در کلیپ‌بورد</string>
+    <string name="clipboard_item_details">%1$d نویسه · %2$s</string>
+    <string name="clipboard_preview">پیش‌نمایش کلیپ‌بورد</string>
+    <string name="clipboard_paste">جای‌گذاری</string>
+    <string name="clipboard_copy">رونوشت</string>
+    <string name="clipboard_delete_confirm">این مورد کلیپ‌بورد حذف شود؟</string>
+    <string name="clipboard_delete">حذف</string>
+    <string name="clipboard_clear_confirm">تمام تاریخچهٔ کلیپ‌بورد پاک شود؟</string>
 </resources>

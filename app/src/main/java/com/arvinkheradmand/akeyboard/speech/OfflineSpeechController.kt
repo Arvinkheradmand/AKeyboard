@@ -162,7 +162,8 @@ class OfflineSpeechController(
             val bufferSize = maxOf(minimum, sampleRate / 5 * 2)
             // Permission may be revoked after start() queues work on the capture thread.
             // Re-check immediately before touching the microphone device.
-            if (!hasMicrophonePermission()) {
+            if (android.os.Build.VERSION.SDK_INT >= 23 &&
+                context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
                 throw SecurityException("Microphone permission was revoked before capture started")
             }
             val audioRecord = AudioRecord(
