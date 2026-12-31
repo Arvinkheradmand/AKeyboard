@@ -187,6 +187,9 @@ class KeyboardCanvasView(
         KeyboardLayoutRepository.find(context, currentProfile().layoutId)
             ?: throw IllegalStateException("Missing keyboard layout for profile: ${currentProfile().id}")
 
+    private fun isCurrentLayoutRtl(): Boolean =
+        currentProfile().rtlOverride ?: currentLayout().isRtl
+
     private fun digit(value: Int): String =
         currentProfile().digits.getOrNull(value)?.toString() ?: value.toString()
 
@@ -208,7 +211,7 @@ class KeyboardCanvasView(
                 val output = if (shifted) selected.uppercase(locale) else selected
                 Key(output, KeyAction.Text(output))
             }
-            if (layout.isRtl) row.reversed() else row
+            if (isCurrentLayoutRtl()) row.reversed() else row
         }
     }
 
@@ -227,7 +230,7 @@ class KeyboardCanvasView(
                 Key("⌫", KeyAction.Delete, 1f, true),
                 Key("✓", KeyAction.Enter, 1f, true)
             )
-            return listOf(queryRow, resultRow) + searchRows + listOf(if (currentLayout().isRtl) bottom.reversed() else bottom)
+            return listOf(queryRow, resultRow) + searchRows + listOf(if (isCurrentLayoutRtl()) bottom.reversed() else bottom)
         }
         if (emoji) {
             val categoryRow = EmojiCatalog.categories.mapIndexed { index, category ->
@@ -245,7 +248,7 @@ class KeyboardCanvasView(
                 Key("⌫", KeyAction.Delete, 1.1f, true),
                 Key("↵", KeyAction.Enter, 1.1f, true)
             )
-            return listOf(categoryRow) + emojiRows + listOf(if (currentLayout().isRtl) bottom.reversed() else bottom)
+            return listOf(categoryRow) + emojiRows + listOf(if (isCurrentLayoutRtl()) bottom.reversed() else bottom)
         }
         if (symbols) {
             val digitRow = (0..9).map { n -> Key(digit(n), KeyAction.Text(digit(n))) }
@@ -264,7 +267,7 @@ class KeyboardCanvasView(
             val modifierRow = listOf(Key("=<", KeyAction.Letters, 1.3f, true)) +
                 listOf("*", 34.toChar().toString(), "'", ":", ";", "/", questionLabel()).map { Key(it, KeyAction.Text(it)) } +
                 Key("⌫", KeyAction.Delete, 1.3f, true)
-            val rtl = currentLayout().isRtl
+            val rtl = isCurrentLayoutRtl()
             return listOf(
                 digitRow,
                 if (rtl) punctuationRow.reversed() else punctuationRow,
@@ -273,7 +276,7 @@ class KeyboardCanvasView(
             )
         }
         val rows = layoutCharacterRows()
-        val rtl = currentLayout().isRtl
+        val rtl = isCurrentLayoutRtl()
         val first = rows.getOrNull(0).orEmpty()
         val second = rows.getOrNull(1).orEmpty()
         val third = listOf(Key("⇧", KeyAction.Shift, 1.35f, true)) +

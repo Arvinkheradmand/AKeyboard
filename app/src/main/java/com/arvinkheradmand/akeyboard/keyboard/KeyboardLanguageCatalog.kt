@@ -14,15 +14,16 @@ internal data class KeyboardLanguageProfile(
     val digits: String = "0123456789",
     val comma: String = ",",
     val question: String = "?",
-    val spaceLabel: String = "space"
+    val spaceLabel: String = "space",
+    val rtlOverride: Boolean? = null
 )
 
 internal object KeyboardLanguageCatalog {
     private fun p(
         id: String, tag: String, name: String, icon: String, layout: String,
         digits: String = "0123456789", comma: String = ",",
-        question: String = "?", space: String = "space"
-    ) = KeyboardLanguageProfile(id, tag, name, icon, layout, digits, comma, question, space)
+        question: String = "?", space: String = "space", rtl: Boolean? = null
+    ) = KeyboardLanguageProfile(id, tag, name, icon, layout, digits, comma, question, space, rtl)
 
     // Exactly 75 real profiles. Layout variants remain separately selectable.
     val all: List<KeyboardLanguageProfile> = listOf(
@@ -56,7 +57,7 @@ internal object KeyboardLanguageCatalog {
         p("fo", "fo", "Føroyskt", "🇫🇴", "faroese"),
         p("ka", "ka", "ქართული", "🇬🇪", "georgian_standard"),
         p("de", "de", "Deutsch · QWERTZ", "🇩🇪", "german"),
-        p("de-gboard", "de", "Deutsch · Gboard-Anordnung", "🇩🇪", "german2"),
+        p("de-gboard", "de", "Deutsch · Gboard-Anordnung", "🇩🇪", "german2", rtl = false),
         p("el", "el", "Ελληνικά", "🇬🇷", "greek"),
         p("en-halmak", "en", "English · Halmak", "🇬🇧", "halmak"),
         p("he", "he", "עברית", "🇮🇱", "hebrew", "0123456789", ",", "?", "רווח"),
