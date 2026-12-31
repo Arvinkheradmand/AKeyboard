@@ -120,8 +120,10 @@ pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_n
     if env.get_float_array_region(&audio, 0, &mut samples).is_err() {
         return ptr::null_mut();
     }
-    let Some(session) = engine.session.as_mut() else { return ptr::null_mut(); };
-    let events = session.push(&samples);
+    let events = match engine.session.as_mut() {
+        Some(session) => session.push(&samples),
+        None => return ptr::null_mut(),
+    };
     consume_events(engine, events);
     make_string(&mut env, output_text(engine))
 }
@@ -134,10 +136,11 @@ pub extern "system" fn Java_com_arvinkheradmand_akeyboard_speech_TinyAsrNative_n
 ) -> jstring {
     if handle == 0 { return ptr::null_mut(); }
     let engine = unsafe { &mut *(handle as *mut Engine) };
-    if let Some(session) = engine.session.as_mut() {
-        let events = session.finish();
-        consume_events(engine, events);
-    }
+    let events = match engine.session.as_mut() {
+        Some(session) => session.finish(),
+        None => Vec::new(),
+    };
+    consume_events(engine, events);
     engine.session = None;
     engine.partial.clear();
     make_string(&mut env, engine.committed.clone())
