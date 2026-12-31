@@ -13,7 +13,7 @@ The 75 keyboard language/script variants and speech-recognition model coverage a
 
 ## Phase 2 — Real language support
 
-- Add an explicit 75-profile language/layout registry with native names, BCP-47 tags, suitable flags or neutral script icons, and one distinct pinned upstream layout per profile.
+- Add an explicit 75-profile language/layout registry with native names, BCP-47 tags, suitable flags or neutral script icons, and a registered layout ID per profile. Any upstream alias is preserved explicitly in the layout metadata.
 - Render the selected upstream layout as the actual keyboard input rows; do not silently substitute QWERTY when a profile's layout is missing.
 - Apply per-profile key order, case alternatives, punctuation, digit glyphs, space labels, and RTL/LTR row direction.
 - Add searchable language management, persistent multiple active profiles, and globe-key cycling through the active order.
