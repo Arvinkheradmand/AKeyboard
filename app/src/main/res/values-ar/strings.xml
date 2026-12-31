@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">لوحة AKeyboard</string>
+    <string name="keyboard_name">AKeyboard</string>
+    <string name="setup_title">إعداد لوحة المفاتيح</string>
+    <string name="setup_description">لوحة مفاتيح بسيطة ومتجاوبة بتخطيطات الإنجليزية والفارسية والعربية. فعّلها أولاً ثم اخترها لوحة المفاتيح النشطة.</string>
+    <string name="enable_keyboard">تفعيل AKeyboard</string>
+    <string name="choose_keyboard">اختيار AKeyboard</string>
+    <string name="keyboard_enabled">تم تفعيل AKeyboard في إعدادات Android.</string>
+    <string name="keyboard_not_enabled">لم يتم تفعيل AKeyboard بعد.</string>
+    <string name="keyboard_preferences">تفضيلات لوحة المفاتيح</string>
+    <string name="selected_keyboard_language">التخطيط المحدد: %1$s</string>
+    <string name="language_english">الإنجليزية</string>
+    <string name="language_persian">الفارسية</string>
+    <string name="language_arabic">العربية</string>
+    <string name="haptic_feedback">اهتزاز المفاتيح</string>
+    <string name="privacy_note">الخصوصية أولاً: يبقى النص المكتوب داخل التطبيق الذي تستخدمه. صُمم التعرف على الكلام ليعمل على الجهاز دون رفع الصوت أو النص المكتوب.</string>
+    <string name="download_cancel">إلغاء</string>
+        <string name="download_cancelling">جارٍ الإلغاء…</string>
+</resources>

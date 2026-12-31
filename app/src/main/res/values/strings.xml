@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AKeyboard</string>
+    <string name="keyboard_name">AKeyboard</string>
+    <string name="setup_title">Set up your keyboard</string>
+    <string name="setup_description">A clean, responsive keyboard with English, Persian and Arabic layouts. Enable it below, then select it as your active keyboard.</string>
+    <string name="enable_keyboard">Enable AKeyboard</string>
+    <string name="choose_keyboard">Select AKeyboard</string>
+    <string name="keyboard_enabled">AKeyboard is enabled in Android settings.</string>
+    <string name="keyboard_not_enabled">AKeyboard has not been enabled yet.</string>
+    <string name="keyboard_preferences">Keyboard preferences</string>
+    <string name="selected_keyboard_language">Selected layout: %1$s</string>
+    <string name="language_english">English</string>
+    <string name="language_persian">Persian</string>
+    <string name="language_arabic">Arabic</string>
+    <string name="haptic_feedback">Key vibration</string>
+    <string name="privacy_note">Privacy first: typed text stays in the app you are using. Speech recognition is designed to run on-device; no audio or typed text is uploaded.</string>
+    <string name="download_cancel">Cancel</string>
+        <string name="download_cancelling">Cancelling…</string>
+</resources>

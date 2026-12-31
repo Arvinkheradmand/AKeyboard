@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">کیبورد AKeyboard</string>
+    <string name="keyboard_name">AKeyboard</string>
+    <string name="setup_title">راه‌اندازی صفحه‌کلید</string>
+    <string name="setup_description">صفحه‌کلیدی ساده و واکنش‌گرا با چیدمان فارسی، عربی و انگلیسی. ابتدا آن را فعال کنید و سپس به‌عنوان صفحه‌کلید پیش‌فرض انتخاب کنید.</string>
+    <string name="enable_keyboard">فعال‌سازی AKeyboard</string>
+    <string name="choose_keyboard">انتخاب AKeyboard</string>
+    <string name="keyboard_enabled">AKeyboard در تنظیمات اندروید فعال است.</string>
+    <string name="keyboard_not_enabled">هنوز AKeyboard را فعال نکرده‌اید.</string>
+    <string name="keyboard_preferences">تنظیمات صفحه‌کلید</string>
+    <string name="selected_keyboard_language">چیدمان انتخاب‌شده: %1$s</string>
+    <string name="language_english">انگلیسی</string>
+    <string name="language_persian">فارسی</string>
+    <string name="language_arabic">عربی</string>
+    <string name="haptic_feedback">لرزش هنگام لمس کلید</string>
+    <string name="privacy_note">حریم خصوصی: متن تایپ‌شده در همان برنامه‌ای می‌ماند که از آن استفاده می‌کنید. تشخیص گفتار برای اجرا روی دستگاه طراحی شده و صدا یا متن تایپ‌شده بارگذاری نمی‌شود.</string>
+    <string name="download_cancel">لغو</string>
+        <string name="download_cancelling">در حال لغو…</string>
+</resources>

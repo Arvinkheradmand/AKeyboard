@@ -41,7 +41,9 @@ API 21 is the declared minimum for the app shell and keyboard. Native ABI availa
 
 ## Build
 
-The Android project and CI build are being established in this repository. Build instructions will be updated alongside verified build artifacts. Do not treat an unverified APK or placeholder speech UI as a release.
+See [docs/BUILD.md](docs/BUILD.md) for the pinned toolchain and build commands. The current CI pipeline builds a debug APK and runs unit tests. A signed production release is blocked until a release signing key is configured securely; never commit a keystore or its passwords.
+
+The keyboard shell, native speech bridge, microphone capture pipeline, and model installer are under active implementation. Do not treat the current debug APK as a finished production keyboard.
 
 ## Privacy
 
