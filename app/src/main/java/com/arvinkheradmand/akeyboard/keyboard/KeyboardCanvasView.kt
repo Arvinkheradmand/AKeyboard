@@ -20,6 +20,11 @@ class KeyboardCanvasView(
 
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val emojiTypeface: Typeface? = try {
+        Typeface.createFromAsset(context.assets, "fonts/NotoColorEmoji.ttf")
+    } catch (_: RuntimeException) {
+        null
+    }
     private val keys = mutableListOf<PlacedKey>()
     private var language = "en"
     private var symbols = false
@@ -64,6 +69,9 @@ class KeyboardCanvasView(
         dark = (resources.configuration.uiMode and 0x30) == 0x20
     }
 
+    private fun isEmojiLabel(label: String): Boolean =
+        label.any { Character.isSurrogate(it) } || label.contains('\uFE0F')
+
     private fun drawKey(canvas: Canvas, placed: PlacedKey) {
         val key = placed.key
         val rect = placed.rect
@@ -81,7 +89,7 @@ class KeyboardCanvasView(
         paint.clearShadowLayer()
         paint.color = if (key.special && !dark) 0xFF20242B.toInt() else if (dark) 0xFFF5F5F5.toInt() else 0xFF202124.toInt()
         paint.textAlign = Paint.Align.CENTER
-        paint.typeface = Typeface.create("sans-serif", if (key.special) Typeface.NORMAL else Typeface.NORMAL)
+        paint.typeface = if (isEmojiLabel(key.label) && emojiTypeface != null) emojiTypeface else Typeface.create("sans-serif", Typeface.NORMAL)
         paint.textSize = min(24f * density, rect.height() * 0.43f)
         val baseline = rect.centerY() - (paint.ascent() + paint.descent()) / 2f
         canvas.drawText(key.label, rect.centerX(), baseline, paint)
