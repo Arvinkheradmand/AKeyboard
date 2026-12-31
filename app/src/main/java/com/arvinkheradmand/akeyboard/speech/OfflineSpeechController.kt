@@ -33,9 +33,9 @@ class OfflineSpeechController(
     private val main = Handler(Looper.getMainLooper())
     private val stopRequested = AtomicBoolean(false)
     @Volatile private var recorder: AudioRecord? = null
-    private var nativeHandle: Long = 0L
-    private var languageIdentifierLoaded = false
-    private var closed = false
+    @Volatile private var nativeHandle: Long = 0L
+    @Volatile private var languageIdentifierLoaded = false
+    @Volatile private var closed = false
 
     fun loadModels(asrFile: File, vadFile: File, lidFile: File?, onLoaded: (Boolean) -> Unit) {
         worker.execute {
@@ -64,7 +64,17 @@ class OfflineSpeechController(
                 }
                 post { onLoaded(true) }
             } catch (error: Exception) {
+                if (nativeHandle != 0L) {
+                    TinyAsrNative.nativeDestroyModels(nativeHandle)
+                    nativeHandle = 0L
+                }
+                languageIdentifierLoaded = false
                 post { listener.onError(error.message ?: "Unable to load offline speech models") }
+                post { onLoaded(false) }
+            } catch (error: LinkageError) {
+                nativeHandle = 0L
+                languageIdentifierLoaded = false
+                post { listener.onError(error.message ?: "Native TinyASR library is unavailable") }
                 post { onLoaded(false) }
             }
         }
