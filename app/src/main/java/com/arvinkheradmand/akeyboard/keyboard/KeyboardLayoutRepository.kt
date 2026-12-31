@@ -90,32 +90,34 @@ internal object KeyboardLayoutRepository {
 
     private fun parseKey(obj: JSONObject): Key {
         val kind = obj.optString("$", "text")
-        if (kind == "case_selector") {
-            val lower = obj.getJSONObject("lower")
-            val upper = obj.getJSONObject("upper")
-            val lowerKey = parseKey(lower)
-            val upperKey = parseKey(upper)
-            return Key(
-                label = lowerKey.label,
-                alternateLabel = upperKey.label,
-                code = lowerKey.code,
-                codePoints = lowerKey.codePoints,
-                alternateCodePoints = upperKey.codePoints,
-                kind = kind,
-                rawJson = obj.toString()
-            )
+        val primaryField = when (kind) {
+            "case_selector" -> "lower"
+            "shift_state_selector", "variation_selector" -> "default"
+            "kana_selector" -> "hira"
+            "char_width_selector" -> "full"
+            else -> null
         }
+        val alternateField = when (kind) {
+            "case_selector" -> "upper"
+            "shift_state_selector" -> "shiftedManual"
+            "kana_selector" -> "kata"
+            "char_width_selector" -> "half"
+            else -> null
+        }
+        val primary = primaryField?.let { obj.optJSONObject(it)?.let(::parseKey) }
+        val alternate = alternateField?.let { obj.optJSONObject(it)?.let(::parseKey) }
         val points = obj.optJSONArray("codePoints").toIntList()
-        val label = obj.optString("label").takeIf { it.isNotEmpty() }
+        val ownLabel = obj.optString("label").takeIf { it.isNotEmpty() }
+        val label = primary?.label ?: ownLabel
             ?: points.takeIf { it.isNotEmpty() }?.joinToString("") { String(Character.toChars(it)) }
-            ?: throw IllegalArgumentException("Keyboard key has no label")
-        val code = if (obj.has("code") && !obj.isNull("code")) obj.getInt("code") else null
+            ?: throw IllegalArgumentException("Keyboard key has no label for kind $kind")
+        val code = if (obj.has("code") && !obj.isNull("code")) obj.getInt("code") else primary?.code
         return Key(
             label = label,
-            alternateLabel = null,
+            alternateLabel = alternate?.label,
             code = code,
-            codePoints = points,
-            alternateCodePoints = emptyList(),
+            codePoints = if (points.isNotEmpty()) points else primary?.codePoints.orEmpty(),
+            alternateCodePoints = alternate?.codePoints.orEmpty(),
             kind = kind,
             rawJson = obj.toString()
         )

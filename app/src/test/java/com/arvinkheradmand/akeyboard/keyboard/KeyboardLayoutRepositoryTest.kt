@@ -43,6 +43,25 @@ class KeyboardLayoutRepositoryTest {
         assertEquals("case_selector", keys[0].kind)
     }
 
+    @Test
+    fun parsesNestedKanaAndWidthSelectorsAndNegativeSentinel() {
+        val json = """{
+          "schema":1,"layoutCount":1,"layouts":[
+            {"id":"jis","label":"Japanese JIS","direction":"ltr","authors":[],
+             "rows":[[
+               {"$":"kana_selector","hira":{"code":12396,"label":"ぬ"},
+                "kata":{"$":"char_width_selector","full":{"code":12492,"label":"ヌ"},"half":{"code":65415,"label":"ﾇ"}}},
+               {"code":-255,"label":"وو"}
+             ]]}
+          ]
+        }"""
+        val keys = KeyboardLayoutRepository.parse(json).single().rows.single()
+        assertEquals("ぬ", keys[0].label)
+        assertEquals("ヌ", keys[0].alternateLabel)
+        assertEquals("وو", keys[1].label)
+        assertEquals(-255, keys[1].code)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsDuplicateLayoutIds() {
         val json = """{"schema":1,"layouts":[

@@ -9,6 +9,9 @@ import urllib.error
 import urllib.request
 
 REVISION = "9093de6d931686152ad0570b82fe5cbde10bd8cb"
+# The pinned extension declares Indonesian QWERTY but omits its own JSON file.
+# It is explicitly represented by the upstream generic QWERTY data, not silently dropped.
+LAYOUT_ALIASES = {"indonesian": "qwerty"}
 BASE = (
     "https://raw.githubusercontent.com/florisboard/florisboard/"
     + REVISION
@@ -38,9 +41,21 @@ def validate_key(key, location: str) -> None:
     if not isinstance(key, dict):
         raise ValueError(f"{location}: key must be an object")
     kind = key.get("$", "text")
-    if kind == "case_selector":
-        validate_key(key.get("lower"), location + ".lower")
-        validate_key(key.get("upper"), location + ".upper")
+    selector_fields = {
+        "case_selector": ("lower", "upper"),
+        "shift_state_selector": ("default", "shiftedManual"),
+        "variation_selector": ("default", "email", "uri"),
+        "kana_selector": ("hira", "kata"),
+        "char_width_selector": ("full", "half"),
+    }
+    if kind in selector_fields:
+        fields = selector_fields[kind]
+        if not isinstance(key.get(fields[0]), dict):
+            raise ValueError(f"{location}: {kind} has no {fields[0]} key")
+        for field in fields:
+            branch = key.get(field)
+            if branch is not None:
+                validate_key(branch, location + "." + field)
         return
     if kind == "multi_text_key":
         points = key.get("codePoints")
@@ -50,13 +65,26 @@ def validate_key(key, location: str) -> None:
             raise ValueError(f"{location}: invalid Unicode code point")
         if not isinstance(key.get("label"), str) or not key["label"]:
             raise ValueError(f"{location}: multi_text_key has no label")
-        return
-    label = key.get("label")
-    if not isinstance(label, str) or not label:
-        raise ValueError(f"{location}: key has no usable label")
+    else:
+        label = key.get("label")
+        if not isinstance(label, str) or not label:
+            raise ValueError(f"{location}: key has no usable label")
     code = key.get("code")
-    if code is not None and (not isinstance(code, int) or not 0 <= code <= 0x10FFFF):
+    # Negative values are upstream sentinel codes (for example Kurdish "وو").
+    if code is not None and (not isinstance(code, int) or not -(2**31) <= code <= 0x10FFFF):
         raise ValueError(f"{location}: invalid key code")
+    popup = key.get("popup")
+    if popup is not None:
+        if not isinstance(popup, dict):
+            raise ValueError(f"{location}: popup metadata must be an object")
+        main = popup.get("main")
+        if main is not None:
+            validate_key(main, location + ".popup.main")
+        relevant = popup.get("relevant", [])
+        if not isinstance(relevant, list):
+            raise ValueError(f"{location}: popup.relevant must be a list")
+        for index, option in enumerate(relevant):
+            validate_key(option, f"{location}.popup.relevant[{index}]")
 
 
 def validate_layout(item, rows) -> None:
@@ -81,6 +109,7 @@ def main() -> None:
     layouts = []
     failures = []
     ids = set()
+    rows_cache = {}
     for item in declared:
         layout_id = item.get("id", "")
         if not layout_id or "/" in layout_id or ".." in layout_id or layout_id in ids:
@@ -88,7 +117,17 @@ def main() -> None:
             continue
         ids.add(layout_id)
         try:
-            rows = fetch_json(BASE + f"layouts/characters/{layout_id}.json")
+            source_layout_id = LAYOUT_ALIASES.get(layout_id, layout_id)
+            if source_layout_id in rows_cache:
+                rows = rows_cache[source_layout_id]
+            else:
+                try:
+                    rows = fetch_json(BASE + f"layouts/characters/{source_layout_id}.json")
+                except RuntimeError:
+                    if layout_id not in LAYOUT_ALIASES:
+                        raise
+                    raise
+                rows_cache[source_layout_id] = rows
             validate_layout(item, rows)
             layouts.append({
                 "id": layout_id,
@@ -96,6 +135,7 @@ def main() -> None:
                 "direction": item.get("direction", "ltr"),
                 "authors": item.get("authors", []),
                 "modifier": item.get("modifier"),
+                "sourceLayoutId": source_layout_id,
                 # Preserve structured keys (case selectors, multi-codepoint keys,
                 # auto-text keys) instead of flattening them to display strings.
                 "rows": rows,
