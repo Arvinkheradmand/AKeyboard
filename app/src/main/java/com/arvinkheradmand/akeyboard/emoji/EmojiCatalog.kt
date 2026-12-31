@@ -230,9 +230,11 @@ object EmojiCatalog {
             first in 0x1F1E6..0x1F1FF || first == 0x1F3F4 -> "Flags" to "🏳️"
             first in 0x1F600..0x1F64F || first in 0x1F910..0x1F92F ||
                 first in 0x1F970..0x1F97F || first in 0x1F9D0..0x1F9FF -> "Smileys" to "😀"
-            first in 0x1F466..0x1F9DD || first in 0x1FAF0..0x1FAF8 -> "People" to "👋"
             first in 0x1F400..0x1F43F || first in 0x1F980..0x1F9AE ||
                 first in 0x1FAB0..0x1FABA || first in 0x1F330..0x1F343 -> "Animals" to "🐻"
+            first in 0x1F466..0x1F487 || first in 0x1F574..0x1F57A ||
+                first in 0x1F590..0x1F596 || first in 0x1F645..0x1F64F ||
+                first in 0x1F90F..0x1F9DD || first in 0x1FAF0..0x1FAF8 -> "People" to "👋"
             first in 0x1F345..0x1F37F || first in 0x1F950..0x1F96F ||
                 first in 0x1F32D..0x1F32F || first in 0x1FAD0..0x1FADF -> "Food" to "🍎"
             first in 0x1F680..0x1F6FF || first in 0x1F3D0..0x1F3F0 -> "Travel" to "🚗"
