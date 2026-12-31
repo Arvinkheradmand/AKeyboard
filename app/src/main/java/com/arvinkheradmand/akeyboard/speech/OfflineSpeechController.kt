@@ -26,6 +26,7 @@ class OfflineSpeechController(
         fun onState(message: String)
         fun onPartial(text: String)
         fun onFinal(text: String)
+        fun onLanguagesAvailable(languageCodes: List<String>)
         fun onError(message: String)
     }
 
@@ -54,6 +55,12 @@ class OfflineSpeechController(
                 nativeHandle = TinyAsrNative.nativeCreateModels(asrFile.absolutePath, vadFile.absolutePath)
                 if (nativeHandle == 0L) throw IllegalStateException("TinyASR could not load the installed model")
                 languageIdentifierLoaded = false
+                val languageCodes = TinyAsrNative.nativeListLanguages(nativeHandle)
+                    .orEmpty()
+                    .split(',')
+                    .map(String::trim)
+                    .filter(String::isNotEmpty)
+                if (languageCodes.isEmpty()) throw IllegalStateException("The installed ASR pack exposes no language codes")
                 if (lidFile != null) {
                     if (!lidFile.isFile ||
                         TinyAsrNative.nativeLoadLanguageIdentifier(nativeHandle, lidFile.absolutePath, vadFile.absolutePath) == 0L
@@ -62,6 +69,7 @@ class OfflineSpeechController(
                     }
                     languageIdentifierLoaded = true
                 }
+                post { listener.onLanguagesAvailable(languageCodes) }
                 post { onLoaded(true) }
             } catch (error: Exception) {
                 if (nativeHandle != 0L) {
