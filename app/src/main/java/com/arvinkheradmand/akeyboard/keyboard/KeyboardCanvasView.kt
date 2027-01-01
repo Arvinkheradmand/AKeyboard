@@ -399,7 +399,7 @@ class KeyboardCanvasView(
         // landscape windows; remaining height is shared evenly by the typing rows.
         val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
         val availableHeight = (height - verticalPadding * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
-        val suggestionHeight = if (suggestionStrip) min(35f * density, availableHeight * 0.16f) else 0f
+        val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.22f) else 0f
         val normalRowHeight = ((availableHeight - suggestionHeight) /
             normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f)
         val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
