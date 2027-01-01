@@ -101,4 +101,17 @@
     <string name="model_name_voice_activity">اكتشاف النشاط الصوتي</string>
     <string name="model_pack_identifier">معرّف الحزمة: %1$s</string>
     <string name="model_download_failed_detail">فشل التنزيل: %1$s</string>
+    <string name="theme_glass">زجاجي شفاف مع تمويه</string>
+    <string name="theme_white">أبيض مطفأ</string>
+    <string name="theme_black">أسود مطفأ</string>
+    <string name="theme_color">لون مخصص</string>
+    <string name="theme_color_title">اختيار لون لوحة المفاتيح</string>
+    <string name="theme_color_blue">أزرق</string>
+    <string name="theme_color_teal">أزرق مخضر</string>
+    <string name="theme_color_purple">بنفسجي</string>
+    <string name="theme_color_rose">وردي</string>
+    <string name="theme_color_orange">برتقالي</string>
+    <string name="theme_color_green">أخضر</string>
+    <string name="theme_color_ocean">محيطي</string>
+    <string name="theme_color_slate">رمادي</string>
 </resources>
