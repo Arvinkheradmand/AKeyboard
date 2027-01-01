@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     private lateinit var languageStatus: TextView
     private val main = Handler(Looper.getMainLooper())
     private val downloads = Executors.newFixedThreadPool(2)
+    private val sizeLookups = Executors.newFixedThreadPool(4)
     private val installer = ModelInstaller()
     private val controls = ConcurrentHashMap<String, DownloadControl>()
     private val modelStatus = ConcurrentHashMap<String, TextView>()
@@ -79,6 +80,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         controls.values.forEach { it.cancel() }
         downloads.shutdownNow()
+        sizeLookups.shutdownNow()
         super.onDestroy()
     }
 
@@ -753,7 +755,7 @@ class MainActivity : Activity() {
         }
         if (!sizeChecks.add(model.id)) return
         label.text = getString(R.string.checking_model_size)
-        downloads.execute {
+        sizeLookups.execute {
             val size = try { installer.remoteSizeBytes(model.downloadUrl) } catch (_: Exception) { null }
             if (size != null && size > 0L) {
                 prefs.edit().putLong(key, size).putLong(timeKey, now).apply()
