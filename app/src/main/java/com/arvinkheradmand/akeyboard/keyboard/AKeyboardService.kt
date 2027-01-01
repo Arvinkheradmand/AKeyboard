@@ -618,6 +618,10 @@ class AKeyboardService : InputMethodService() {
         val asr = File(modelDirectory, pack.installedFileName)
         val vad = File(modelDirectory, "silero_vad.onnx")
         val lid = File(modelDirectory, "tinylid.bin").takeIf { it.isFile }
+        if (automaticLanguage && lid == null) {
+            Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_lid_missing), Toast.LENGTH_LONG).show()
+            return
+        }
         if (!asr.isFile || !vad.isFile) {
             Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_model_missing), Toast.LENGTH_LONG).show()
             return
@@ -630,8 +634,14 @@ class AKeyboardService : InputMethodService() {
                 if (discardDictationResult || sensitiveField || !loaded) {
                     dictationActive = false
                     keyboardView?.setDictationActive(false)
-                } else if (automaticLanguage && lid != null && speechController?.hasLanguageIdentifier() == true) {
-                    speechController?.start(null, pack.languageCodes)
+                } else if (automaticLanguage) {
+                    if (lid != null && speechController?.hasLanguageIdentifier() == true) {
+                        speechController?.start(null, pack.languageCodes)
+                    } else {
+                        dictationActive = false
+                        keyboardView?.setDictationActive(false)
+                        Toast.makeText(this, getString(com.arvinkheradmand.akeyboard.R.string.speech_lid_missing), Toast.LENGTH_LONG).show()
+                    }
                 } else {
                     speechController?.start(language, emptyList())
                 }
