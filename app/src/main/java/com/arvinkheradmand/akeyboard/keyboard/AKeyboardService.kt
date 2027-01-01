@@ -119,15 +119,28 @@ class AKeyboardService : InputMethodService() {
             cornerRadius = 27f * resources.displayMetrics.density
         })
         dialogWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        val blurEnabled = android.os.Build.VERSION.SDK_INT >= 31 &&
+            (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             dialogWindow.setBackgroundBlurRadius(
-                if (glass) (22f * resources.displayMetrics.density).toInt() else 0
+                if (glass && blurEnabled) (22f * resources.displayMetrics.density).toInt() else 0
             )
         }
+        keyboardView?.setBlurAvailable(glass && blurEnabled)
     }
 
     override fun onCreateInputView(): View {
         keyboardView = KeyboardCanvasView(this) { action -> handle(action) }.also { view ->
+            view.setOnApplyWindowInsetsListener { target, insets ->
+                val bottomInset = if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom
+                } else {
+                    @Suppress("DEPRECATION")
+                    insets.systemWindowInsetBottom
+                }
+                view.setNavigationInsetBottom(bottomInset)
+                insets
+            }
             view.setSuggestions(currentSuggestions())
             view.setClipboardEnabled(!sensitiveField && KeyboardPreferences.clipboardEnabled(this))
             view.setDictationEnabled(!sensitiveField && KeyboardPreferences.dictationEnabled(this))
