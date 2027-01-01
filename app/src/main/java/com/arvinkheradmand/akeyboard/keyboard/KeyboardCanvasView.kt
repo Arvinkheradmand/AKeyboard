@@ -24,7 +24,7 @@ class KeyboardCanvasView(
     context: Context,
     private val onAction: (KeyAction) -> Unit
 ) : View(context) {
-    private data class Key(val label: String, val action: KeyAction, val weight: Float = 1f, val special: Boolean = false)
+    private data class Key(val label: String, val action: KeyAction, val weight: Float = 1f, val special: Boolean = false, val hint: String? = null)
     private data class PlacedKey(val key: Key, val rect: RectF)
 
     private val density = resources.displayMetrics.density
@@ -350,6 +350,14 @@ class KeyboardCanvasView(
         val baseline = rect.centerY() - (paint.ascent() + paint.descent()) / 2f
         if (drawActionGlyph(canvas, key.action, rect, paint.color)) return
         canvas.drawText(key.label, 0, key.label.length, rect.centerX(), baseline, paint)
+        key.hint?.let { hint ->
+            paint.textAlign = Paint.Align.RIGHT
+            paint.textSize = 9f * density
+            paint.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            paint.color = if (dark) 0xFFB8BBC2.toInt() else 0xFF777B83.toInt()
+            canvas.drawText(hint, rect.right - 5f * density, rect.top + 11f * density, paint)
+            paint.textAlign = Paint.Align.CENTER
+        }
     }
 
     /** Draws the small system-style control symbols as vectors instead of relying on
@@ -602,13 +610,19 @@ class KeyboardCanvasView(
             )
         }
         val rtl = isCurrentLayoutRtl()
-        val persian = currentProfile().id == "fa"
+        val persian = currentProfile().languageTag == "fa"
         val rows = if (persian) {
+            val digits = "۱۲۳۴۵۶۷۸۹۰"
             listOf(
                 "ض ص ث ق ف غ ع ه خ ح ج",
                 "ش س ی ب ل ا ت ن م ک گ",
                 "ظ ط ز ر ذ د پ و چ"
-            ).map { line -> line.split(" ").map { Key(it, KeyAction.Text(it)) } }
+            ).mapIndexed { rowIndex, line ->
+                line.split(" ").mapIndexed { index, letter ->
+                    val hint = if (rowIndex == 0) digits.getOrNull(index)?.toString() else null
+                    Key(letter, KeyAction.Text(letter), hint = hint)
+                }
+            }
         } else layoutCharacterRows()
         val first = rows.getOrNull(0).orEmpty()
         val second = rows.getOrNull(1).orEmpty()
