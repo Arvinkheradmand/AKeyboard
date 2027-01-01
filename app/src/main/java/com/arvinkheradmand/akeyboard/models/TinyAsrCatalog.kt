@@ -18,12 +18,7 @@ object TinyAsrCatalog {
         pack("en-fa", "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411", "en", "fa"),
         pack("en-km", "3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590", "en", "km"),
         pack("en-ru-uk", "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", "en", "ru", "uk"),
-        ModelPackage(
-            "fa", "fa.tzf.gz", BASE + "fa.tzf.gz",
-            sha256 = "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f",
-            languageCodes = listOf("fa"),
-            archiveSha256 = "804bfa0ab44fe20370e049957de5647caadd59f809b8d6e3e07b1ac96b6d5590"
-        ),
+        pack("fa", "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f", "fa"),
         pack("fr-de", "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226", "fr", "de"),
         pack("gu-bn-pa-si-or-as", "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d", "gu", "bn", "pa", "si", "or", "as"),
         pack("he", "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", "he"),
@@ -54,12 +49,7 @@ object TinyAsrCatalog {
     )
 
     val sharedAssets = listOf(
-        ModelPackage(
-            "tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz",
-            sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
-            languageCodes = listOf("auto"), shared = true,
-            archiveSha256 = "362d3cff1dbf87d63378a96d8e4b3d956655c2c3f718951c86b5b5bfef679f24"
-        ),
+        ModelPackage("tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz", sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", languageCodes = listOf("auto"), shared = true),
         ModelPackage("vad", "silero_vad.onnx.gz", BASE + "silero_vad.onnx.gz", sha256 = null, languageCodes = listOf("shared"), shared = true)
     )
 
