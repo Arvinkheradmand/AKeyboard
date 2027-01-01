@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.view.View
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
@@ -100,6 +103,27 @@ class AKeyboardService : InputMethodService() {
                 Toast.makeText(this@AKeyboardService, getString(com.arvinkheradmand.akeyboard.R.string.dictation_error), Toast.LENGTH_LONG).show()
             }
         })
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        configureKeyboardWindow()
+    }
+
+    private fun configureKeyboardWindow() {
+        val dialogWindow = window?.window ?: return
+        val glass = KeyboardPreferences.keyboardTheme(this) == "glass"
+        dialogWindow.setFormat(PixelFormat.TRANSLUCENT)
+        dialogWindow.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(Color.TRANSPARENT)
+            cornerRadius = 27f * resources.displayMetrics.density
+        })
+        dialogWindow.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            dialogWindow.setBackgroundBlurRadius(
+                if (glass) (22f * resources.displayMetrics.density).toInt() else 0
+            )
+        }
     }
 
     override fun onCreateInputView(): View {
