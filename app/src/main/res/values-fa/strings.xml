@@ -114,4 +114,5 @@
     <string name="theme_color_green">سبز</string>
     <string name="theme_color_ocean">اقیانوسی</string>
     <string name="theme_color_slate">خاکستری</string>
+    <string name="speech_lid_missing">برای تشخیص خودکار زبان گفتار، مدل تشخیص زبان TinyLID را دانلود و نصب کنید.</string>
 </resources>
