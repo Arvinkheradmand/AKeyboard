@@ -101,4 +101,17 @@
     <string name="model_name_voice_activity">Voice activity detection</string>
     <string name="model_pack_identifier">Model pack: %1$s</string>
     <string name="model_download_failed_detail">Download failed: %1$s</string>
+    <string name="theme_glass">Transparent glass with blur</string>
+    <string name="theme_white">Matte white</string>
+    <string name="theme_black">Matte black</string>
+    <string name="theme_color">Custom color</string>
+    <string name="theme_color_title">Choose keyboard color</string>
+    <string name="theme_color_blue">Blue</string>
+    <string name="theme_color_teal">Teal</string>
+    <string name="theme_color_purple">Purple</string>
+    <string name="theme_color_rose">Rose</string>
+    <string name="theme_color_orange">Orange</string>
+    <string name="theme_color_green">Green</string>
+    <string name="theme_color_ocean">Ocean</string>
+    <string name="theme_color_slate">Slate</string>
 </resources>
