@@ -54,7 +54,12 @@ object TinyAsrCatalog {
     )
 
     val sharedAssets = listOf(
-        ModelPackage("tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz", sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", languageCodes = listOf("auto"), shared = true),
+        ModelPackage(
+            "tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz",
+            sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+            languageCodes = listOf("auto"), shared = true,
+            archiveSha256 = "362d3cff1dbf87d63378a96d8e4b3d956655c2c3f718951c86b5b5bfef679f24"
+        ),
         ModelPackage("vad", "silero_vad.onnx.gz", BASE + "silero_vad.onnx.gz", sha256 = null, languageCodes = listOf("shared"), shared = true)
     )
 
