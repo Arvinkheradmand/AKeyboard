@@ -623,11 +623,12 @@ class KeyboardCanvasView(
         val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
         val toolbar = if (visibleSuggestions.any { it.isNotBlank() }) {
             (if (dictationEnabled) listOf(Key("🎙", KeyAction.Dictation, 1.05f, true)) else emptyList()) +
-                (0 until 3).map { index ->
+                (0 until 2).map { index ->
                     val value = visibleSuggestions.getOrNull(index).orEmpty()
                     Key(value, KeyAction.Suggestion(value), 1f, false)
                 } +
-                (if (clipboardEnabled) listOf(Key("▤", KeyAction.Clipboard, 0.9f, true)) else emptyList())
+                (if (clipboardEnabled) listOf(Key("▤", KeyAction.Clipboard, 0.9f, true)) else emptyList()) +
+                listOf(Key("◉", KeyAction.ThemeCycle, 1f, true))
         } else {
             buildList {
                 if (dictationEnabled) add(Key("🎙", KeyAction.Dictation, 1.05f, true))
