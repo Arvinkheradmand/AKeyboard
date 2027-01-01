@@ -290,9 +290,20 @@ class KeyboardCanvasView(
         paint.clearShadowLayer()
         paint.color = fill
         paint.style = Paint.Style.FILL
-        if (!suggestionCell) {
-            if (!dark) paint.setShadowLayer(1.2f * density, 0f, 1.2f * density, 0x26000000)
-            canvas.drawRoundRect(rect, 9f * density, 9f * density, paint)
+        val toolbarAction = key.action == KeyAction.Dictation ||
+            key.action == KeyAction.ThemeCycle || key.action == KeyAction.Language ||
+            key.action == KeyAction.Clipboard || key.action == KeyAction.EmojiSearch ||
+            key.action == KeyAction.Emoji || key.action == KeyAction.Symbols
+        if (!suggestionCell && (!toolbarAction || key.action == KeyAction.Dictation)) {
+            if (!dark && !toolbarAction) paint.setShadowLayer(1.2f * density, 0f, 1.2f * density, 0x26000000)
+            if (toolbarAction && key.action == KeyAction.Dictation) {
+                val diameter = min(rect.height(), rect.width() * 0.78f)
+                val circle = RectF(rect.centerX() - diameter / 2f, rect.centerY() - diameter / 2f,
+                    rect.centerX() + diameter / 2f, rect.centerY() + diameter / 2f)
+                canvas.drawRoundRect(circle, diameter / 2f, diameter / 2f, paint)
+            } else {
+                canvas.drawRoundRect(rect, 9f * density, 9f * density, paint)
+            }
             paint.clearShadowLayer()
         }
         paint.clearShadowLayer()
@@ -447,7 +458,7 @@ class KeyboardCanvasView(
         val landscape = resources.configuration.orientation == 2
         val rowGap = (if (landscape) 5f else 11f) * density
         val toolbarStrip = !emoji && !symbols &&
-            rows.firstOrNull()?.any { it.action == KeyAction.Dictation } == true
+            rows.firstOrNull()?.any { it.action == KeyAction.ThemeCycle || it.action == KeyAction.Dictation } == true
         val normalRowUnits = rows.size - if (toolbarStrip) 1 else 0
         // The toolbar occupies a fixed band; typing rows never resize when suggestions appear.
         val contentBottom = (height - navigationInsetBottom).coerceAtLeast(1)
@@ -608,22 +619,22 @@ class KeyboardCanvasView(
 
         val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
         val toolbar = if (visibleSuggestions.any { it.isNotBlank() }) {
-            listOf(Key("🎙", KeyAction.Dictation, 1.05f, true)) +
+            (if (dictationEnabled) listOf(Key("🎙", KeyAction.Dictation, 1.05f, true)) else emptyList()) +
                 (0 until 3).map { index ->
                     val value = visibleSuggestions.getOrNull(index).orEmpty()
                     Key(value, KeyAction.Suggestion(value), 1f, false)
                 } +
                 (if (clipboardEnabled) listOf(Key("▤", KeyAction.Clipboard, 0.9f, true)) else emptyList())
         } else {
-            listOf(
-                Key("🎙", KeyAction.Dictation, 1.05f, true),
-                Key("◉", KeyAction.ThemeCycle, 1f, true),
-                Key("文", KeyAction.Language, 1f, true),
-                Key("▤", KeyAction.Clipboard, 1f, true),
-                Key("GIF", KeyAction.EmojiSearch, 1f, true),
-                Key("☻", KeyAction.Emoji, 1f, true),
-                Key("☷", KeyAction.Symbols, 1f, true)
-            ).filterNot { it.action == KeyAction.Clipboard && !clipboardEnabled }
+            buildList {
+                if (dictationEnabled) add(Key("🎙", KeyAction.Dictation, 1.05f, true))
+                add(Key("◉", KeyAction.ThemeCycle, 1f, true))
+                add(Key("文", KeyAction.Language, 1f, true))
+                if (clipboardEnabled) add(Key("▤", KeyAction.Clipboard, 1f, true))
+                add(Key("GIF", KeyAction.EmojiSearch, 1f, true))
+                add(Key("☻", KeyAction.Emoji, 1f, true))
+                add(Key("☷", KeyAction.Symbols, 1f, true))
+            }
         }
 
         val bottom = if (persian) {
