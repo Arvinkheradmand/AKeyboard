@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QTabWidget, QVBoxLayout, QWidget,
 )
 
-from .config import APP_NAME, DEFAULT_TRANSLATION_MODEL, DEFAULT_WHISPER_MODEL, LANGUAGES, load_settings, save_settings
+from .config import APP_NAME, CONFIG_DIR, DEFAULT_TRANSLATION_MODEL, DEFAULT_WHISPER_MODEL, LANGUAGES, load_settings, save_settings
 from .workers import LiveTranscriptionWorker, ModelDownloadWorker, TranscriptionWorker, TranslationWorker
 
 
@@ -233,7 +233,12 @@ class MainWindow(QMainWindow):
         worker.failed.connect(self._show_error)
         worker.start()
         self.translate_button.setEnabled(False)
-        worker.finished.connect(lambda: self.translate_button.setEnabled(True))
+        self.progress.show()
+        worker.finished.connect(self._translation_finished)
+
+    def _translation_finished(self):
+        self.translate_button.setEnabled(True)
+        self.progress.hide()
 
     def _choose_model(self):
         path = QFileDialog.getExistingDirectory(self, "انتخاب پوشهٔ مدل ترجمه")
@@ -245,7 +250,7 @@ class MainWindow(QMainWindow):
         if not repo or Path(repo).expanduser().exists():
             QMessageBox.information(self, "شناسهٔ مدل", "برای دانلود، شناسهٔ مدل Hugging Face را وارد کنید؛ برای مدل موجود از انتخاب پوشه استفاده کنید.")
             return
-        destination = str(Path.home() / "AppData" / "Roaming" / "DesktopSpeechStudio" / "models")
+        destination = str(CONFIG_DIR / "models")
         worker = ModelDownloadWorker(repo, destination)
         self.worker = worker
         worker.status.connect(self.status_label.setText)
@@ -279,7 +284,7 @@ class MainWindow(QMainWindow):
             self.worker.stop()
             self.worker.wait(3000)
         elif self.worker is not None and self.worker.isRunning():
-            self.worker.wait(3000)
+            self.worker.wait()
         event.accept()
 
 
