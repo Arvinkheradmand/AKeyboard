@@ -458,7 +458,10 @@ class KeyboardCanvasView(
         val landscape = resources.configuration.orientation == 2
         val rowGap = (if (landscape) 5f else 11f) * density
         val toolbarStrip = !emoji && !symbols &&
-            rows.firstOrNull()?.any { it.action == KeyAction.ThemeCycle || it.action == KeyAction.Dictation } == true
+            rows.firstOrNull()?.any {
+                it.action == KeyAction.ThemeCycle || it.action == KeyAction.Dictation ||
+                    it.action is KeyAction.Suggestion || it.action == KeyAction.Clipboard
+            } == true
         val normalRowUnits = rows.size - if (toolbarStrip) 1 else 0
         // The toolbar occupies a fixed band; typing rows never resize when suggestions appear.
         val contentBottom = (height - navigationInsetBottom).coerceAtLeast(1)
