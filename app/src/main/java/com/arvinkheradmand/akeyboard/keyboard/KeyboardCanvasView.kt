@@ -55,6 +55,8 @@ class KeyboardCanvasView(
     private var dictationActive = false
     private var themePreference = KeyboardPreferences.keyboardTheme(context)
     private var fontScaleFactor = KeyboardPreferences.fontScale(context)
+    private var blurAvailable = false
+    private var navigationInsetBottom = 0
     private val repeatHandler = Handler(Looper.getMainLooper())
     private var repeatDelete = false
     private val repeatDeleteTask = object : Runnable {
@@ -90,6 +92,21 @@ class KeyboardCanvasView(
     }
 
     fun setClipboardEnabled(enabled: Boolean) { clipboardEnabled = enabled; rebuild(); invalidate() }
+
+    fun setBlurAvailable(available: Boolean) {
+        if (blurAvailable == available) return
+        blurAvailable = available
+        updateTheme()
+        invalidate()
+    }
+
+    fun setNavigationInsetBottom(inset: Int) {
+        val safeInset = inset.coerceAtLeast(0)
+        if (navigationInsetBottom == safeInset) return
+        navigationInsetBottom = safeInset
+        rebuild()
+        invalidate()
+    }
 
     fun setSuggestions(values: List<String>) {
         suggestions = values.take(3)
@@ -205,8 +222,16 @@ class KeyboardCanvasView(
         }
         when (themePreference) {
             "glass" -> {
-                panelColor = if (systemDark) 0xB8292929.toInt() else 0xB8DADBE1.toInt()
-                keyColor = if (systemDark) 0xD9333338.toInt() else 0xEFFFFFFF.toInt()
+                panelColor = if (systemDark) {
+                    if (blurAvailable) 0xB8292929.toInt() else 0xFF252529.toInt()
+                } else {
+                    if (blurAvailable) 0xB8DADBE1.toInt() else 0xFFDADBE1.toInt()
+                }
+                keyColor = if (systemDark) {
+                    if (blurAvailable) 0xD9333338.toInt() else 0xFF3A3A3C.toInt()
+                } else {
+                    if (blurAvailable) 0xEFFFFFFF.toInt() else 0xFFFFFFFF.toInt()
+                }
                 keyTextColor = if (systemDark) 0xFFF7F7FA.toInt() else 0xFF202124.toInt()
             }
             "white" -> { panelColor = 0xFFE2E3E8.toInt(); keyColor = -1; keyTextColor = 0xFF202124.toInt() }
@@ -398,7 +423,10 @@ class KeyboardCanvasView(
         // Match the reference's 51dp prediction band while scaling down on short
         // landscape windows; remaining height is shared evenly by the typing rows.
         val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
-        val availableHeight = (height - verticalPadding * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
+        // The IME window can draw behind Android's navigation controls. Keep the
+        // final key row above that inset instead of letting system buttons cover it.
+        val contentBottom = (height - navigationInsetBottom).coerceAtLeast(1)
+        val availableHeight = (contentBottom - verticalPadding * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
         val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.22f) else 0f
         val normalRowHeight = ((availableHeight - suggestionHeight) /
             normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f)
