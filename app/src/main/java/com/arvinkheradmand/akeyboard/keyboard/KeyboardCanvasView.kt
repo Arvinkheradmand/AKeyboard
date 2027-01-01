@@ -199,7 +199,8 @@ class KeyboardCanvasView(
         val systemDark = (resources.configuration.uiMode and 0x30) == 0x20
         dark = when (themePreference) {
             "dark", "black" -> true
-            "light", "white", "glass", "color" -> false
+            "light", "white", "color" -> false
+            "glass" -> systemDark
             else -> systemDark
         }
         when (themePreference) {
