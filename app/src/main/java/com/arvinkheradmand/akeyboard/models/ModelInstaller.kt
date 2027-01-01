@@ -40,7 +40,7 @@ class ModelInstaller {
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
         try {
-            val compressedHash = if (model.sha256 == null) {
+            val compressedHash = model.archiveSha256 ?: if (model.sha256 == null) {
                 remoteSha256(model.downloadUrl)
                     ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
             } else null
@@ -74,6 +74,7 @@ class ModelInstaller {
                 throw IllegalStateException("Decompressed model is empty")
             if (model.sha256 != null && !sha256(temporary).equals(model.sha256, ignoreCase = true)) {
                 temporary.delete()
+                partial.delete()
                 throw SecurityException("Runtime model SHA-256 verification failed")
             }
             if (control.cancelled.get()) throw DownloadCancelledException()
