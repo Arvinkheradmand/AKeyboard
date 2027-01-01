@@ -45,6 +45,11 @@ class KeyboardCanvasView(
     private var pressed: PlacedKey? = null
     private var downAt = 0L
     private var dark = false
+    private var themeColor = KeyboardPreferences.keyboardThemeColor(context)
+    private var panelColor = 0xFFDADBE1.toInt()
+    private var keyColor = android.graphics.Color.WHITE
+    private var keyTextColor = 0xFF202124.toInt()
+    private var suggestionTextColor = 0xFF303036.toInt()
     private var suggestions: List<String> = emptyList()
     private var clipboardEnabled = true
     private var dictationActive = false
@@ -76,6 +81,7 @@ class KeyboardCanvasView(
 
     fun refreshPreferences() {
         themePreference = KeyboardPreferences.keyboardTheme(context)
+        themeColor = KeyboardPreferences.keyboardThemeColor(context)
         fontScaleFactor = KeyboardPreferences.fontScale(context)
         clipboardEnabled = KeyboardPreferences.clipboardEnabled(context)
         updateTheme()
@@ -173,7 +179,7 @@ class KeyboardCanvasView(
         }
         val save = canvas.save()
         canvas.clipPath(panel)
-        canvas.drawColor(if (dark) 0xFF252529.toInt() else 0xFFD1D5DC.toInt())
+        canvas.drawColor(panelColor)
         keys.forEach { drawKey(canvas, it) }
         paint.clearShadowLayer()
         paint.style = Paint.Style.STROKE
@@ -190,11 +196,34 @@ class KeyboardCanvasView(
     }
 
     private fun updateTheme() {
+        val systemDark = (resources.configuration.uiMode and 0x30) == 0x20
         dark = when (themePreference) {
-            "dark" -> true
-            "light" -> false
-            else -> (resources.configuration.uiMode and 0x30) == 0x20
+            "dark", "black" -> true
+            "light", "white", "glass", "color" -> false
+            else -> systemDark
         }
+        when (themePreference) {
+            "glass" -> {
+                panelColor = if (systemDark) 0xB8292929.toInt() else 0xB8DADBE1.toInt()
+                keyColor = if (systemDark) 0xD9333338.toInt() else 0xEFFFFFFF.toInt()
+                keyTextColor = if (systemDark) 0xFFF7F7FA.toInt() else 0xFF202124.toInt()
+            }
+            "white" -> { panelColor = 0xFFE2E3E8.toInt(); keyColor = -1; keyTextColor = 0xFF202124.toInt() }
+            "black" -> { panelColor = 0xFF202020.toInt(); keyColor = 0xFF444444.toInt(); keyTextColor = 0xFFF5F5F7.toInt() }
+            "color" -> { panelColor = blend(themeColor, -1, 0.78f); keyColor = 0xF2FFFFFF.toInt(); keyTextColor = 0xFF202124.toInt() }
+            else -> {
+                panelColor = if (dark) 0xFF252529.toInt() else 0xFFD1D5DC.toInt()
+                keyColor = if (dark) 0xFF3A3A3C.toInt() else -1
+                keyTextColor = if (dark) 0xFFF5F5F7.toInt() else 0xFF202124.toInt()
+            }
+        }
+        suggestionTextColor = if (dark) 0xFFF2F2F7.toInt() else 0xFF303036.toInt()
+    }
+
+    private fun blend(foreground: Int, background: Int, amount: Float): Int {
+        val t = amount.coerceIn(0f, 1f)
+        fun ch(shift: Int) = (((foreground ushr shift) and 255) * (1f - t) + ((background ushr shift) and 255) * t).toInt()
+        return android.graphics.Color.rgb(ch(16), ch(8), ch(0))
     }
 
     private fun isEmojiLabel(label: String): Boolean {
@@ -214,16 +243,15 @@ class KeyboardCanvasView(
         val suggestionCell = key.action is KeyAction.Suggestion || key.action == KeyAction.Clipboard
         // The reference keeps all keycaps on one material level; special keys are
         // distinguished by their glyphs and widths rather than a second gray fill.
-        val fill = when {
-            isPressed -> if (dark) 0xFF626267.toInt() else 0xFFE4E7ED.toInt()
-            else -> if (dark) 0xFF3A3A3C.toInt() else 0xFFFFFFFF.toInt()
-        }
+        val fill = if (isPressed) {
+            if (dark) 0xFF626267.toInt() else blend(themeColor, 0xFFE4E7ED.toInt(), 0.18f)
+        } else keyColor
         paint.clearShadowLayer()
         paint.color = fill
         paint.style = Paint.Style.FILL
         if (!suggestionCell) {
             if (!dark) paint.setShadowLayer(1.2f * density, 0f, 1.2f * density, 0x26000000)
-            canvas.drawRoundRect(rect, 7f * density, 7f * density, paint)
+            canvas.drawRoundRect(rect, 9f * density, 9f * density, paint)
             paint.clearShadowLayer()
         }
         paint.clearShadowLayer()
@@ -241,9 +269,9 @@ class KeyboardCanvasView(
                 )
             }
             paint.style = Paint.Style.FILL
-            paint.color = if (dark) 0xFFF2F2F7.toInt() else 0xFF303036.toInt()
+            paint.color = suggestionTextColor
         } else {
-            paint.color = if (dark) 0xFFF5F5F7.toInt() else 0xFF202124.toInt()
+            paint.color = keyTextColor
         }
         paint.textAlign = Paint.Align.CENTER
         val emojiKey = isEmojiLabel(key.label)
