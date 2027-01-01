@@ -318,17 +318,43 @@ class MainActivity : Activity() {
     }
 
     private fun showKeyboardThemePicker() {
-        val values = listOf("system", "light", "dark")
+        val values = listOf("glass", "white", "black", "color", "system")
         val labels = arrayOf(
-            getString(R.string.theme_system),
-            getString(R.string.theme_light),
-            getString(R.string.theme_dark)
+            getString(R.string.theme_glass),
+            getString(R.string.theme_white),
+            getString(R.string.theme_black),
+            getString(R.string.theme_color),
+            getString(R.string.theme_system)
         )
-        val selected = values.indexOf(KeyboardPreferences.keyboardTheme(this)).coerceAtLeast(0)
+        val selected = values.indexOf(KeyboardPreferences.keyboardTheme(this)).let { if (it < 0) 4 else it }
         AlertDialog.Builder(this)
             .setTitle(R.string.keyboard_theme)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
                 KeyboardPreferences.setKeyboardTheme(this, values[which])
+                dialog.dismiss()
+                if (values[which] == "color") showKeyboardColorPicker()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showKeyboardColorPicker() {
+        val colors = intArrayOf(
+            0xFF5B8DEF.toInt(), 0xFF26A69A.toInt(), 0xFF8E6CCF.toInt(),
+            0xFFE8799A.toInt(), 0xFFE59A45.toInt(), 0xFF4F9B68.toInt(),
+            0xFF3977A8.toInt(), 0xFF697386.toInt()
+        )
+        val labels = arrayOf(
+            getString(R.string.theme_color_blue), getString(R.string.theme_color_teal),
+            getString(R.string.theme_color_purple), getString(R.string.theme_color_rose),
+            getString(R.string.theme_color_orange), getString(R.string.theme_color_green),
+            getString(R.string.theme_color_ocean), getString(R.string.theme_color_slate)
+        )
+        val selected = colors.indexOf(KeyboardPreferences.keyboardThemeColor(this)).coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.theme_color_title)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                KeyboardPreferences.setKeyboardThemeColor(this, colors[which])
                 dialog.dismiss()
             }
             .setNegativeButton(android.R.string.cancel, null)
