@@ -370,6 +370,14 @@ class AKeyboardService : InputMethodService() {
                 keyboardView?.setEmojiSearchMode(emojiSearchMode)
             }
             KeyAction.Dictation -> toggleDictation()
+            KeyAction.ThemeCycle -> {
+                val themes = listOf("glass", "white", "black", "color")
+                val current = KeyboardPreferences.keyboardTheme(this)
+                val next = themes[(themes.indexOf(current).coerceAtLeast(-1) + 1) % themes.size]
+                KeyboardPreferences.setKeyboardTheme(this, next)
+                keyboardView?.refreshPreferences()
+                configureKeyboardWindow()
+            }
             is KeyAction.EmojiCategory -> keyboardView?.setEmojiCategory(action.index)
             is KeyAction.EmojiPage -> keyboardView?.moveEmojiPage(action.delta)
         }
