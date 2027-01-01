@@ -40,15 +40,15 @@ class ModelInstaller {
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
         try {
-            val compressedHash = model.archiveSha256 ?: if (model.sha256 == null) {
-                remoteSha256(model.downloadUrl)
-                    ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
-            } else null
+            val expectedArchiveHash = model.sha256 ?: remoteSha256(model.downloadUrl)
+                ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
 
             download(model, partial, control, onProgress)
             if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                 throw IllegalStateException("Downloaded size does not match the manifest")
-            if (compressedHash != null && !sha256(partial).equals(compressedHash, ignoreCase = true)) {
+            // The upstream SHA-256 describes the downloadable .gz artifact. Verify
+            // it before decompression; hashing the extracted runtime file is wrong.
+            if (!sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
                 partial.delete()
                 throw SecurityException("Downloaded archive SHA-256 verification failed")
             }
@@ -72,11 +72,6 @@ class ModelInstaller {
             }
             if (!temporary.isFile || temporary.length() == 0L)
                 throw IllegalStateException("Decompressed model is empty")
-            if (model.sha256 != null && !sha256(temporary).equals(model.sha256, ignoreCase = true)) {
-                temporary.delete()
-                partial.delete()
-                throw SecurityException("Runtime model SHA-256 verification failed")
-            }
             if (control.cancelled.get()) throw DownloadCancelledException()
             if (control.paused.get()) throw DownloadPausedException()
             Os.rename(temporary.absolutePath, installed.absolutePath)
