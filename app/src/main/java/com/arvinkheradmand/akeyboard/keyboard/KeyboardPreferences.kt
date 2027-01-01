@@ -17,6 +17,7 @@ internal object KeyboardPreferences {
     private const val KEY_APP_LANGUAGE = "app_language"
     private const val KEY_SPEECH_LANGUAGE = "speech_language"
     private const val KEY_THEME = "keyboard_theme"
+    private const val KEY_THEME_COLOR = "keyboard_theme_color"
     private const val KEY_FONT_SCALE = "keyboard_font_scale"
     private const val KEY_CLIPBOARD = "keyboard_clipboard"
     private const val KEY_PERSONALIZED_PREDICTIONS = "personalized_predictions"
@@ -89,8 +90,11 @@ internal object KeyboardPreferences {
         preferences(context).getString(KEY_THEME, "system") ?: "system"
 
     fun setKeyboardTheme(context: Context, theme: String) {
-        require(theme in setOf("system", "light", "dark"))
+        require(theme in setOf("system", "light", "dark", "glass", "white", "black", "color"))
         preferences(context).edit().putString(KEY_THEME, theme).apply()
+
+    fun keyboardThemeColor(context: Context): Int = preferences(context).getInt(KEY_THEME_COLOR, 0xFF5B8DEF.toInt())
+    fun setKeyboardThemeColor(context: Context, color: Int) { preferences(context).edit().putInt(KEY_THEME_COLOR, color).apply() }
     }
 
     fun fontScale(context: Context): Float =
