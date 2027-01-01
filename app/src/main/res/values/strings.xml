@@ -114,4 +114,5 @@
     <string name="theme_color_green">Green</string>
     <string name="theme_color_ocean">Ocean</string>
     <string name="theme_color_slate">Slate</string>
+    <string name="speech_lid_missing">Download and install the TinyLID language detection model to use automatic speech language selection.</string>
 </resources>
