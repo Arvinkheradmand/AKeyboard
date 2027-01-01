@@ -581,6 +581,7 @@ class MainActivity : Activity() {
         val existing = controls[model.id]
         if (existing != null && !existing.cancelled.get() && !existing.paused.get()) {
             existing.pause()
+            modelButtons[model.id]?.isEnabled = false
             modelStatus[model.id]?.text = getString(R.string.download_pausing)
             return
         }
