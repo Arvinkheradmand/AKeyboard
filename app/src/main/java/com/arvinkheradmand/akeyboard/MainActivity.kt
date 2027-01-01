@@ -252,6 +252,9 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(12))
         }
         models.addView(speechLanguageStatus)
+        models.addView(actionButton(getString(R.string.download_required_speech_models)) {
+            downloadRequiredSpeechModels()
+        })
         models.addView(TextView(this).apply {
             text = getString(R.string.speech_models_license_warning)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
@@ -588,6 +591,47 @@ class MainActivity : Activity() {
             return
         }
         startModelDownload(model)
+    }
+
+    private fun downloadRequiredSpeechModels() {
+        val keyboardCode = (KeyboardLanguageCatalog.find(KeyboardPreferences.language(this))
+            ?.languageTag ?: "en").substringBefore('-')
+        val preference = KeyboardPreferences.speechLanguage(this)
+        val automatic = preference == "auto"
+        val language = if (preference == "keyboard" || automatic) keyboardCode
+            else preference.substringBefore('-')
+        val pack = if (automatic) {
+            TinyAsrCatalog.speechPacks
+                .filter { keyboardCode in it.languageCodes }
+                .maxByOrNull { it.languageCodes.size }
+        } else {
+            TinyAsrCatalog.packForLanguage(language)
+        }
+        if (pack == null) {
+            Toast.makeText(this, R.string.speech_model_not_available, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val required = buildList {
+            add(pack)
+            add(TinyAsrCatalog.sharedAssets.first { it.id == "vad" })
+            if (automatic) add(TinyAsrCatalog.sharedAssets.first { it.id == "tinylid" })
+        }
+        var started = 0
+        required.forEach { model ->
+            val installed = File(modelDirectory(), model.installedFileName)
+            val active = controls[model.id]
+            if (!installed.isFile && (active == null || active.cancelled.get())) {
+                startModelDownload(model)
+                started++
+            }
+        }
+        Toast.makeText(
+            this,
+            if (started > 0) getString(R.string.speech_models_queued, started)
+            else getString(R.string.speech_models_already_ready),
+            Toast.LENGTH_LONG
+        ).show()
     }
 
     private fun startModelDownload(model: ModelPackage) {
