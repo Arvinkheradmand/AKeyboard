@@ -114,4 +114,5 @@
     <string name="theme_color_green">أخضر</string>
     <string name="theme_color_ocean">محيطي</string>
     <string name="theme_color_slate">رمادي</string>
+    <string name="speech_lid_missing">نزّل وثبّت نموذج TinyLID لاكتشاف اللغة لاستخدام التحديد التلقائي للغة الكلام.</string>
 </resources>
