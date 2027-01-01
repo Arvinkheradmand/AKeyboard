@@ -177,7 +177,9 @@ class KeyboardCanvasView(
         // The reference uses four compact typing rows and a taller prediction strip.
         // Keep the landscape profile shorter so the IME does not consume the whole screen.
         val screenHeight = resources.displayMetrics.heightPixels.toFloat()
-        val preferred = if (landscape) 208f * density else 268f * density
+        // Reference geometry: 51dp prediction strip, four 43dp typing rows,
+        // 11dp row gaps and the navigation inset.
+        val preferred = if (landscape) 208f * density else 285f * density
         val safeCap = (screenHeight * if (landscape) 0.42f else 0.38f).coerceAtLeast(220f * density)
         setMeasuredDimension(width, resolveSize(min(preferred, safeCap).toInt(), heightMeasureSpec))
     }
@@ -223,12 +225,12 @@ class KeyboardCanvasView(
         when (themePreference) {
             "glass" -> {
                 panelColor = if (systemDark) {
-                    if (blurAvailable) 0xB8292929.toInt() else 0xFF252529.toInt()
+                    if (blurAvailable) 0x85292929.toInt() else 0xFF252529.toInt()
                 } else {
-                    if (blurAvailable) 0xB8DADBE1.toInt() else 0xFFDADBE1.toInt()
+                    if (blurAvailable) 0x85DADBE1.toInt() else 0xFFDADBE1.toInt()
                 }
                 keyColor = if (systemDark) {
-                    if (blurAvailable) 0xD9333338.toInt() else 0xFF3A3A3C.toInt()
+                    if (blurAvailable) 0x29FFFFFF.toInt() else 0xFF3A3A3C.toInt()
                 } else {
                     if (blurAvailable) 0xEFFFFFFF.toInt() else 0xFFFFFFFF.toInt()
                 }
@@ -413,23 +415,28 @@ class KeyboardCanvasView(
         if (width <= 0 || height <= 0) return
         val gap = 6f * density
         val side = 6.5f * density
-        val verticalPadding = 7f * density
+        val verticalPadding = 0f
+        val bottomPadding = 5f * density
         val rows = buildRows()
         if (rows.isEmpty()) return
         val landscape = resources.configuration.orientation == 2
-        val rowGap = (if (landscape) 5f else 6f) * density
+        val rowGap = (if (landscape) 5f else 11f) * density
         val suggestionStrip = !emoji && !symbols &&
             rows.first().all { it.action is KeyAction.Suggestion || it.action == KeyAction.Clipboard }
-        // Match the reference's 51dp prediction band while scaling down on short
-        // landscape windows; remaining height is shared evenly by the typing rows.
         val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
-        // The IME window can draw behind Android's navigation controls. Keep the
-        // final key row above that inset instead of letting system buttons cover it.
+        // Keep the 51dp prediction band and 43dp keycaps from the reference.
+        // On short screens, compress only the keycaps, never change the row count.
         val contentBottom = (height - navigationInsetBottom).coerceAtLeast(1)
-        val availableHeight = (contentBottom - verticalPadding * 2 - rowGap * (rows.size - 1)).coerceAtLeast(1f)
-        val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.22f) else 0f
-        val normalRowHeight = ((availableHeight - suggestionHeight) /
-            normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f)
+        val typingGapCount = if (suggestionStrip) (normalRowUnits - 1).coerceAtLeast(0) else (rows.size - 1).coerceAtLeast(0)
+        val availableHeight = (contentBottom - bottomPadding - verticalPadding * 2 -
+            rowGap * typingGapCount).coerceAtLeast(1f)
+        val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.28f) else 0f
+        val normalRowHeight = if (suggestionStrip) {
+            min(43f * density, ((availableHeight - suggestionHeight) /
+                normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f))
+        } else {
+            (availableHeight / rows.size.coerceAtLeast(1)).coerceAtLeast(1f)
+        }
         val oneHanded = KeyboardPreferences.oneHandedEnabled(context)
         val contentWidth = if (oneHanded) width * 0.78f else width.toFloat()
 
@@ -447,8 +454,11 @@ class KeyboardCanvasView(
             val available = contentWidth - side * 2 - staggerInset * 2 -
                 gap * (row.size - 1) - centerGap
             var x = (width - contentWidth) / 2f + side + staggerInset
-            val top = verticalPadding + rowIndex * (normalRowHeight + rowGap) -
-                if (suggestionStrip && rowIndex > 0) (normalRowHeight - suggestionHeight) else 0f
+            val top = if (suggestionStrip && rowIndex > 0) {
+                verticalPadding + suggestionHeight + keyboardRowIndex * (normalRowHeight + rowGap)
+            } else {
+                verticalPadding + rowIndex * (normalRowHeight + rowGap)
+            }
             row.forEachIndexed { keyIndex, key ->
                 if (split && keyIndex == row.size / 2) x += centerGap
                 val keyWidth = available * key.weight / totalWeight
