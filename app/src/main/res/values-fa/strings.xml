@@ -25,6 +25,9 @@
     <string name="enable_microphone">فعال‌سازی میکروفون برای تبدیل گفتار به نوشتار آفلاین</string>
     <string name="microphone_ready">مجوز میکروفون آماده است.</string>
     <string name="speech_models_title">مدل‌های تشخیص گفتار آفلاین</string>
+    <string name="download_required_speech_models">دانلود خودکار مدل‌های لازم برای این زبان</string>
+    <string name="speech_models_queued">دانلود %1$d فایل مدل موردنیاز آغاز شد.</string>
+    <string name="speech_models_already_ready">همهٔ فایل‌های مدل موردنیاز از قبل نصب شده‌اند.</string>
     <string name="speech_models_description">برای تایپ صوتی آفلاین، بستهٔ مدل را یک‌بار دانلود کنید. فایل‌های مدل فقط روی همین دستگاه ذخیره می‌شوند و داخل APK نیستند.</string>
     <string name="speech_models_license_warning">اطلاعات مجوز مدل‌ها در منبع اصلی یکسان نیست. پیش از نصب، شرایط مجوز مخزن را بررسی کنید.</string>
     <string name="model_storage_summary">%1$s ذخیره‌شده · %2$s در دسترس</string>
