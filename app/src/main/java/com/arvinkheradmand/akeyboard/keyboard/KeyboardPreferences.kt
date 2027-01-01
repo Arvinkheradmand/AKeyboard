@@ -92,9 +92,13 @@ internal object KeyboardPreferences {
     fun setKeyboardTheme(context: Context, theme: String) {
         require(theme in setOf("system", "light", "dark", "glass", "white", "black", "color"))
         preferences(context).edit().putString(KEY_THEME, theme).apply()
+    }
 
-    fun keyboardThemeColor(context: Context): Int = preferences(context).getInt(KEY_THEME_COLOR, 0xFF5B8DEF.toInt())
-    fun setKeyboardThemeColor(context: Context, color: Int) { preferences(context).edit().putInt(KEY_THEME_COLOR, color).apply() }
+    fun keyboardThemeColor(context: Context): Int =
+        preferences(context).getInt(KEY_THEME_COLOR, 0xFF5B8DEF.toInt())
+
+    fun setKeyboardThemeColor(context: Context, color: Int) {
+        preferences(context).edit().putInt(KEY_THEME_COLOR, color).apply()
     }
 
     fun fontScale(context: Context): Float =
