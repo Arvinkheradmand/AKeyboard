@@ -7,7 +7,7 @@ data class ModelPackage(
     val fileName: String,
     val downloadUrl: String,
     val expectedSizeBytes: Long? = null,
-    /** SHA-256 of the downloadable .gz artifact. Null means use the host's SHA-256 ETag. */
+    /** SHA-256 of the downloadable .gz artifact, when supplied. */
     val sha256: String?,
     /** SHA-256 of the extracted runtime file, used when the host ETag is not a content hash. */
     val runtimeSha256: String? = null,
