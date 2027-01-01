@@ -50,7 +50,7 @@ object TinyAsrCatalog {
 
     val sharedAssets = listOf(
         ModelPackage("tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz", sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", languageCodes = listOf("auto"), shared = true),
-        ModelPackage("vad", "silero_vad.onnx.gz", BASE + "silero_vad.onnx.gz", sha256 = null, languageCodes = listOf("shared"), shared = true)
+        ModelPackage("vad", "silero_vad.onnx.gz", BASE + "silero_vad.onnx.gz", sha256 = null, runtimeSha256 = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3", languageCodes = listOf("shared"), shared = true)
     )
 
     fun packForLanguage(code: String): ModelPackage? =
