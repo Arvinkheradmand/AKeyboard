@@ -282,7 +282,7 @@ class MainWindow(QMainWindow):
         self._persist_settings()
         if isinstance(self.worker, LiveTranscriptionWorker) and self.worker.isRunning():
             self.worker.stop()
-            self.worker.wait(3000)
+            self.worker.wait()
         elif self.worker is not None and self.worker.isRunning():
             self.worker.wait()
         event.accept()
