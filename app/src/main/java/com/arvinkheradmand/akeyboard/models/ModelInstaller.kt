@@ -39,6 +39,7 @@ class ModelInstaller {
         val partial = File(directory, "${model.fileName}.part")
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
+        var completedDownload = false
         try {
             // Prefer a pinned archive hash. For Xet-backed Hugging Face objects the ETag
             // is not guaranteed to be the SHA-256 of the downloaded gzip bytes. When an
@@ -49,6 +50,7 @@ class ModelInstaller {
                 else null
 
             download(model, partial, control, onProgress)
+            completedDownload = true
             if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                 throw IllegalStateException("Downloaded size does not match the manifest")
             // The upstream SHA-256 describes the downloadable .gz artifact. Verify
@@ -99,7 +101,8 @@ class ModelInstaller {
             return installed
         } catch (error: Exception) {
             temporary.delete()
-            if (control.cancelled.get()) partial.delete()
+            // A completed archive that fails extraction or runtime verification is not resumable.
+            if (control.cancelled.get() || (completedDownload && error !is DownloadPausedException)) partial.delete()
             throw error
         }
     }
