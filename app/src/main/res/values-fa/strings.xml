@@ -101,4 +101,17 @@
     <string name="model_name_voice_activity">تشخیص فعالیت صوتی</string>
     <string name="model_pack_identifier">شناسهٔ بسته: %1$s</string>
     <string name="model_download_failed_detail">دریافت ناموفق بود: %1$s</string>
+    <string name="theme_glass">شیشه‌ای شفاف همراه با محوشدگی</string>
+    <string name="theme_white">سفید مات</string>
+    <string name="theme_black">مشکی مات</string>
+    <string name="theme_color">رنگ دلخواه</string>
+    <string name="theme_color_title">انتخاب رنگ صفحه‌کلید</string>
+    <string name="theme_color_blue">آبی</string>
+    <string name="theme_color_teal">سبزآبی</string>
+    <string name="theme_color_purple">بنفش</string>
+    <string name="theme_color_rose">صورتی</string>
+    <string name="theme_color_orange">نارنجی</string>
+    <string name="theme_color_green">سبز</string>
+    <string name="theme_color_ocean">اقیانوسی</string>
+    <string name="theme_color_slate">خاکستری</string>
 </resources>
