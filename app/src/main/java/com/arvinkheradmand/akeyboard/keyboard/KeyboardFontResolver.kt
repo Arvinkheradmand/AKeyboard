@@ -77,8 +77,7 @@ internal object KeyboardFontResolver {
         val file = when (family) {
             "Vazirmatn" -> when (style) {
                 Typeface.BOLD, Typeface.BOLD_ITALIC -> "fonts/Vazirmatn-Bold.ttf"
-                Typeface.ITALIC -> "fonts/Vazirmatn-Regular.ttf"
-                else -> "fonts/Vazirmatn-Regular.ttf"
+                else -> "fonts/Vazirmatn-Medium.ttf"
             }
             else -> "fonts/$family.ttf"
         }
