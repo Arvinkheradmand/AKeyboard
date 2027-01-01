@@ -1,11 +1,11 @@
 package com.arvinkheradmand.akeyboard.models
 
-/** Immutable upstream revision; hashes are runtime_sha256 values from its manifest. */
+/** Immutable upstream revision; catalog hashes are runtime_sha256 values for extracted files. */
 object TinyAsrCatalog {
     private const val REVISION = "444b8ff30da9237f4b0e9532bf483d158dde40cb"
     private const val BASE = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/$REVISION/models/"
     private fun pack(id: String, hash: String, vararg languages: String) =
-        ModelPackage(id, "$id.tzf.gz", BASE + "$id.tzf.gz", sha256 = hash, languageCodes = languages.toList())
+        ModelPackage(id, "$id.tzf.gz", BASE + "$id.tzf.gz", sha256 = null, runtimeSha256 = hash, languageCodes = languages.toList())
 
     val speechPacks = listOf(
         pack("am", "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827", "am"),
@@ -49,7 +49,7 @@ object TinyAsrCatalog {
     )
 
     val sharedAssets = listOf(
-        ModelPackage("tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz", sha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", languageCodes = listOf("auto"), shared = true),
+        ModelPackage("tinylid", "tinylid.bin.gz", BASE + "tinylid.bin.gz", sha256 = null, runtimeSha256 = "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", languageCodes = listOf("auto"), shared = true),
         ModelPackage("vad", "silero_vad.onnx.gz", BASE + "silero_vad.onnx.gz", sha256 = null, runtimeSha256 = "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3", languageCodes = listOf("shared"), shared = true)
     )
 
