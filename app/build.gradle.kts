@@ -7,11 +7,11 @@ plugins {
 
 android {
     namespace = "com.arvinkheradmand.akeyboard"
-    compileSdk = 37
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.arvinkheradmand.akeyboard"
         minSdk = 21
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
