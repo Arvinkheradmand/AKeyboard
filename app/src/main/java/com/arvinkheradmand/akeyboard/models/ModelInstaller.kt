@@ -48,9 +48,19 @@ class ModelInstaller {
                 throw IllegalStateException("Downloaded size does not match the manifest")
             // The upstream SHA-256 describes the downloadable .gz artifact. Verify
             // it before decompression; hashing the extracted runtime file is wrong.
+            // A stale partial from an older app version may be corrupt, so retry once
+            // from byte zero before reporting an integrity failure.
             if (!sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
                 partial.delete()
-                throw SecurityException("Downloaded archive SHA-256 verification failed")
+                if (control.cancelled.get()) throw DownloadCancelledException()
+                if (control.paused.get()) throw DownloadPausedException()
+                download(model, partial, control, onProgress)
+                if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
+                    throw IllegalStateException("Downloaded size does not match the manifest")
+                if (!sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
+                    partial.delete()
+                    throw SecurityException("Downloaded archive SHA-256 verification failed after a clean retry")
+                }
             }
 
             var expandedBytes = 0L
