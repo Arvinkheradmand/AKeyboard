@@ -58,6 +58,14 @@ class KeyboardCanvasView(
     private var blurAvailable = false
     private var navigationInsetBottom = 0
     private val repeatHandler = Handler(Looper.getMainLooper())
+    private val waveformHandler = Handler(Looper.getMainLooper())
+    private val waveformTick = object : Runnable {
+        override fun run() {
+            if (!dictationActive) return
+            invalidate()
+            waveformHandler.postDelayed(this, 72L)
+        }
+    }
     private var repeatDelete = false
     private val repeatDeleteTask = object : Runnable {
         override fun run() {
@@ -115,7 +123,10 @@ class KeyboardCanvasView(
     }
 
     fun setDictationActive(active: Boolean) {
+        if (dictationActive == active) return
         dictationActive = active
+        waveformHandler.removeCallbacks(waveformTick)
+        if (active) waveformHandler.post(waveformTick)
         rebuild()
         invalidate()
     }
@@ -271,7 +282,9 @@ class KeyboardCanvasView(
         val suggestionCell = key.action is KeyAction.Suggestion || key.action == KeyAction.Clipboard
         // The reference keeps all keycaps on one material level; special keys are
         // distinguished by their glyphs and widths rather than a second gray fill.
-        val fill = if (isPressed) {
+        val fill = if (key.action == KeyAction.Dictation && dictationActive) {
+            if (dark) 0xFF31566A.toInt() else 0xFFD8EAF4.toInt()
+        } else if (isPressed) {
             if (dark) 0xFF626267.toInt() else blend(themeColor, 0xFFE4E7ED.toInt(), 0.18f)
         } else keyColor
         paint.clearShadowLayer()
@@ -392,14 +405,26 @@ class KeyboardCanvasView(
                 canvas.drawPath(path, paint)
             }
             KeyAction.Dictation -> {
-                canvas.drawRoundRect(8f, 3f, 16f, 15f, 4f, 4f, paint)
-                path.moveTo(5.5f, 11f)
-                path.cubicTo(5.5f, 20f, 18.5f, 20f, 18.5f, 11f)
-                path.moveTo(12f, 18f)
-                path.lineTo(12f, 21f)
-                path.moveTo(8.5f, 21f)
-                path.lineTo(15.5f, 21f)
-                canvas.drawPath(path, paint)
+                if (dictationActive) {
+                    paint.style = Paint.Style.FILL
+                    val phase = android.os.SystemClock.uptimeMillis() / 155f
+                    for (i in 0 until 7) {
+                        val wave = kotlin.math.abs(kotlin.math.sin(phase + i * 0.72))
+                        val barHeight = 4.5f + wave.toFloat() * 12f
+                        val left = 4.5f + i * 2.5f
+                        canvas.drawRoundRect(left, 12f - barHeight / 2f, left + 1.5f,
+                            12f + barHeight / 2f, 0.8f, 0.8f, paint)
+                    }
+                } else {
+                    canvas.drawRoundRect(8f, 3f, 16f, 15f, 4f, 4f, paint)
+                    path.moveTo(5.5f, 11f)
+                    path.cubicTo(5.5f, 20f, 18.5f, 20f, 18.5f, 11f)
+                    path.moveTo(12f, 18f)
+                    path.lineTo(12f, 21f)
+                    path.moveTo(8.5f, 21f)
+                    path.lineTo(15.5f, 21f)
+                    canvas.drawPath(path, paint)
+                }
             }
             else -> Unit
         }
@@ -421,18 +446,17 @@ class KeyboardCanvasView(
         if (rows.isEmpty()) return
         val landscape = resources.configuration.orientation == 2
         val rowGap = (if (landscape) 5f else 11f) * density
-        val suggestionStrip = !emoji && !symbols &&
-            rows.first().all { it.action is KeyAction.Suggestion || it.action == KeyAction.Clipboard }
-        val normalRowUnits = rows.size - if (suggestionStrip) 1 else 0
-        // Keep the 51dp prediction band and 43dp keycaps from the reference.
-        // On short screens, compress only the keycaps, never change the row count.
+        val toolbarStrip = !emoji && !symbols &&
+            rows.firstOrNull()?.any { it.action == KeyAction.Dictation } == true
+        val normalRowUnits = rows.size - if (toolbarStrip) 1 else 0
+        // The toolbar occupies a fixed band; typing rows never resize when suggestions appear.
         val contentBottom = (height - navigationInsetBottom).coerceAtLeast(1)
-        val typingGapCount = if (suggestionStrip) (normalRowUnits - 1).coerceAtLeast(0) else (rows.size - 1).coerceAtLeast(0)
+        val typingGapCount = (normalRowUnits - 1).coerceAtLeast(0)
         val availableHeight = (contentBottom - bottomPadding - verticalPadding * 2 -
             rowGap * typingGapCount).coerceAtLeast(1f)
-        val suggestionHeight = if (suggestionStrip) min(51f * density, availableHeight * 0.28f) else 0f
-        val normalRowHeight = if (suggestionStrip) {
-            min(43f * density, ((availableHeight - suggestionHeight) /
+        val toolbarHeight = if (toolbarStrip) min(43f * density, availableHeight * 0.23f) else 0f
+        val normalRowHeight = if (toolbarStrip) {
+            min(43f * density, ((availableHeight - toolbarHeight) /
                 normalRowUnits.coerceAtLeast(1)).coerceAtLeast(1f))
         } else {
             (availableHeight / rows.size.coerceAtLeast(1)).coerceAtLeast(1f)
@@ -441,21 +465,21 @@ class KeyboardCanvasView(
         val contentWidth = if (oneHanded) width * 0.78f else width.toFloat()
 
         rows.forEachIndexed { rowIndex, row ->
-            val isSuggestionRow = suggestionStrip && rowIndex == 0
-            val rowHeight = if (isSuggestionRow) suggestionHeight else normalRowHeight
-            val keyboardRowIndex = rowIndex - if (suggestionStrip) 1 else 0
-            val split = KeyboardPreferences.splitEnabled(context) && row.size >= 6 && !isSuggestionRow
+            val isToolbarRow = toolbarStrip && rowIndex == 0
+            val rowHeight = if (isToolbarRow) toolbarHeight else normalRowHeight
+            val keyboardRowIndex = rowIndex - if (toolbarStrip) 1 else 0
+            val split = KeyboardPreferences.splitEnabled(context) && row.size >= 6 && !isToolbarRow
             val centerGap = if (split) 16f * density else 0f
             // The middle letter row is indented by half a key, as on the iPhone layout.
-            val staggerInset = if (!isSuggestionRow && !emoji && !symbols && keyboardRowIndex == 1) {
+            val staggerInset = if (!isToolbarRow && !emoji && !symbols && keyboardRowIndex == 1) {
                 contentWidth * 0.045f
             } else 0f
             val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
             val available = contentWidth - side * 2 - staggerInset * 2 -
                 gap * (row.size - 1) - centerGap
             var x = (width - contentWidth) / 2f + side + staggerInset
-            val top = if (suggestionStrip && rowIndex > 0) {
-                verticalPadding + suggestionHeight + keyboardRowIndex * (normalRowHeight + rowGap)
+            val top = if (toolbarStrip && rowIndex > 0) {
+                verticalPadding + toolbarHeight + keyboardRowIndex * (normalRowHeight + rowGap)
             } else {
                 verticalPadding + rowIndex * (normalRowHeight + rowGap)
             }
@@ -563,36 +587,71 @@ class KeyboardCanvasView(
                 if (rtl) bottom.reversed() else bottom
             )
         }
-        val rows = layoutCharacterRows()
         val rtl = isCurrentLayoutRtl()
+        val persian = currentProfile().id == "fa"
+        val rows = if (persian) {
+            listOf(
+                "ض ص ث ق ف غ ع ه خ ح ج",
+                "ش س ی ب ل ا ت ن م ک گ",
+                "ظ ط ز ر ذ د پ و چ"
+            ).map { line -> line.split(" ").map { Key(it, KeyAction.Text(it)) } }
+        } else layoutCharacterRows()
         val first = rows.getOrNull(0).orEmpty()
         val second = rows.getOrNull(1).orEmpty()
-        val third = listOf(Key("⇧", KeyAction.Shift, 1.35f, true)) +
-            rows.getOrNull(2).orEmpty() +
-            Key("⌫", KeyAction.Delete, 1.35f, true)
-        val bottom = mutableListOf(
-            Key("123", KeyAction.Symbols, 1.25f, true),
-            Key("🌐", KeyAction.Language, 1f, true),
-            Key("😊", KeyAction.Emoji, 1f, true),
-            Key(commaLabel(), KeyAction.Text(commaLabel()), 0.85f),
-            Key(spaceLabel(), KeyAction.Space, 3.8f),
-            Key(".", KeyAction.Text("."), 0.85f)
-        )
-        if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
-        bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
-        // Keep the prediction band present before the first keystroke. Adding it
-        // only after typing changed the row count and visibly resized every key.
-        val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
-        val suggestionSlots = (0 until 3).map { index ->
-            val value = visibleSuggestions.getOrNull(index).orEmpty()
-            Key(value, KeyAction.Suggestion(value), 1f, false)
+        val third = if (persian) {
+            rows.getOrNull(2).orEmpty() + Key("⌫", KeyAction.Delete, 1.2f, true)
+        } else {
+            val row = listOf(Key("⇧", KeyAction.Shift, 1.35f, true)) +
+                rows.getOrNull(2).orEmpty() + Key("⌫", KeyAction.Delete, 1.35f, true)
+            if (rtl) row.reversed() else row
         }
-        val suggestionRow = suggestionSlots +
-            (if (clipboardEnabled) listOf(Key("📋", KeyAction.Clipboard, 0.72f, false)) else emptyList())
-        return listOf(suggestionRow) + listOf(
-            first, second, if (rtl) third.reversed() else third,
-            if (rtl) bottom.reversed() else bottom
-        )
+
+        val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
+        val toolbar = if (visibleSuggestions.any { it.isNotBlank() }) {
+            listOf(Key("🎙", KeyAction.Dictation, 1.05f, true)) +
+                (0 until 3).map { index ->
+                    val value = visibleSuggestions.getOrNull(index).orEmpty()
+                    Key(value, KeyAction.Suggestion(value), 1f, false)
+                } +
+                (if (clipboardEnabled) listOf(Key("▤", KeyAction.Clipboard, 0.9f, true)) else emptyList())
+        } else {
+            listOf(
+                Key("🎙", KeyAction.Dictation, 1.05f, true),
+                Key("◉", KeyAction.ThemeCycle, 1f, true),
+                Key("文", KeyAction.Language, 1f, true),
+                Key("▤", KeyAction.Clipboard, 1f, true),
+                Key("GIF", KeyAction.EmojiSearch, 1f, true),
+                Key("☻", KeyAction.Emoji, 1f, true),
+                Key("☷", KeyAction.Symbols, 1f, true)
+            ).filterNot { it.action == KeyAction.Clipboard && !clipboardEnabled }
+        }
+
+        val bottom = if (persian) {
+            listOf(
+                Key("؟۱۲۳", KeyAction.Symbols, 1.35f, true),
+                Key("☻", KeyAction.Emoji, 0.9f, true),
+                Key("🌐", KeyAction.Language, 0.95f, true),
+                Key("،", KeyAction.Text("،"), 0.75f),
+                Key("فارسی", KeyAction.Space, 3.3f),
+                Key("◀", KeyAction.CursorLeft, 0.75f, true),
+                Key("▶", KeyAction.CursorRight, 0.75f, true),
+                Key(".", KeyAction.Text("."), 0.75f),
+                Key("↵", KeyAction.Enter, 1.05f, true)
+            )
+        } else {
+            val keys = mutableListOf(
+                Key("123", KeyAction.Symbols, 1.25f, true),
+                Key("🌐", KeyAction.Language, 1f, true),
+                Key("😊", KeyAction.Emoji, 1f, true),
+                Key(commaLabel(), KeyAction.Text(commaLabel()), 0.85f),
+                Key(spaceLabel(), KeyAction.Space, 3.8f),
+                Key(".", KeyAction.Text("."), 0.85f)
+            )
+            if (dictationEnabled) keys.add(Key("🎙", KeyAction.Dictation, 1f, true))
+            keys.add(Key("↵", KeyAction.Enter, 1.2f, true))
+            if (rtl) keys.reversed() else keys
+        }
+        return listOf(toolbar, first, second, third, bottom)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
