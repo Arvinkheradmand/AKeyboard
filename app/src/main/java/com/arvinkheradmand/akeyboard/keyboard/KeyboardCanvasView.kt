@@ -542,12 +542,16 @@ class KeyboardCanvasView(
         )
         if (dictationEnabled) bottom.add(Key("🎙", KeyAction.Dictation, 1f, true))
         bottom.add(Key("↵", KeyAction.Enter, 1.2f, true))
+        // Keep the prediction band present before the first keystroke. Adding it
+        // only after typing changed the row count and visibly resized every key.
         val visibleSuggestions = if (KeyboardPreferences.suggestionsEnabled(context)) suggestions else emptyList()
-        val suggestionRow = if (visibleSuggestions.isNotEmpty()) {
-            visibleSuggestions.map { value -> Key(value, KeyAction.Suggestion(value), 1f, false) } +
-                (if (clipboardEnabled) listOf(Key("📋", KeyAction.Clipboard, 0.72f, false)) else emptyList())
-        } else emptyList()
-        return (if (suggestionRow.isNotEmpty()) listOf(suggestionRow) else emptyList()) + listOf(
+        val suggestionSlots = (0 until 3).map { index ->
+            val value = visibleSuggestions.getOrNull(index).orEmpty()
+            Key(value, KeyAction.Suggestion(value), 1f, false)
+        }
+        val suggestionRow = suggestionSlots +
+            (if (clipboardEnabled) listOf(Key("📋", KeyAction.Clipboard, 0.72f, false)) else emptyList())
+        return listOf(suggestionRow) + listOf(
             first, second, if (rtl) third.reversed() else third,
             if (rtl) bottom.reversed() else bottom
         )
