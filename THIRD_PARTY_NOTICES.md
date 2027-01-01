@@ -77,3 +77,8 @@ No Apple Color Emoji font, proprietary keyboard artwork, screenshots, extracted 
 - License: Apache License 2.0.
 - The keyboard's visual geometry was reviewed as a reference: 27dp top panel corners, 51dp prediction band, 43dp-class keycaps, 6dp horizontal gaps, 11dp row gaps, 9dp key corners, and unified light/dark key surfaces.
 - AKeyboard retains its existing Android View/Canvas renderer and independently implements the visual treatment; no Compose source, blur adapter, fonts, or runtime components were copied.
+
+
+## BlurKeyboardSample
+
+Selected keyboard surface, key-shape and blur-appearance design elements are adapted from [lucf15/BlurKeyboardSample](https://github.com/lucf15/BlurKeyboardSample), Copyright 2026 lucf15, licensed under Apache License 2.0. The AKeyboard implementation retains its existing Android View renderer and key-action engine; upstream sample code is not copied wholesale. The corresponding license text is included at `licenses/BlurKeyboardSample-APACHE-2.0.txt`.
