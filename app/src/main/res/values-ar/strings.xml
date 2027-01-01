@@ -25,6 +25,9 @@
     <string name="enable_microphone">تفعيل الميكروفون للإملاء دون اتصال</string>
     <string name="microphone_ready">إذن الميكروفون جاهز.</string>
     <string name="speech_models_title">نماذج التعرّف على الكلام دون اتصال</string>
+    <string name="download_required_speech_models">تنزيل النماذج المطلوبة لهذه اللغة</string>
+    <string name="speech_models_queued">بدأ تنزيل %1$d من ملفات النماذج المطلوبة.</string>
+    <string name="speech_models_already_ready">ملفات النماذج المطلوبة مثبتة بالفعل.</string>
     <string name="speech_models_description">نزّل حزمة النموذج مرة واحدة لاستخدام الإملاء دون اتصال. تبقى ملفات النماذج على هذا الجهاز ولا تُضمّن داخل APK.</string>
     <string name="speech_models_license_warning">بيانات ترخيص النماذج في المصدر غير متسقة. راجع شروط المستودع قبل تثبيت الحزم.</string>
     <string name="model_storage_summary">%1$s مستخدم · %2$s متاح</string>
