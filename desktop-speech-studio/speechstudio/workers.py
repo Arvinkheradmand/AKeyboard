@@ -149,3 +149,27 @@ class TranslationWorker(QThread):
             self.status.emit("ترجمه انجام شد.")
         except Exception as exc:
             self.failed.emit(f"ترجمه ناموفق بود: {exc}")
+
+
+class ModelDownloadWorker(QThread):
+    completed = pyqtSignal(str)
+    status = pyqtSignal(str)
+    failed = pyqtSignal(str)
+
+    def __init__(self, repository_id: str, destination: str):
+        super().__init__()
+        self.repository_id = repository_id.strip()
+        self.destination = destination
+
+    def run(self):
+        try:
+            from huggingface_hub import snapshot_download
+            if not self.repository_id:
+                raise ValueError("شناسهٔ مدل در Hugging Face خالی است.")
+            target = Path(self.destination).expanduser() / self.repository_id.replace("/", "--")
+            self.status.emit("در حال دریافت فایل‌های مدل از Hugging Face…")
+            result = snapshot_download(repo_id=self.repository_id, local_dir=str(target))
+            self.completed.emit(str(result))
+            self.status.emit("دانلود مدل کامل شد.")
+        except Exception as exc:
+            self.failed.emit(f"دانلود مدل ناموفق بود: {exc}")
