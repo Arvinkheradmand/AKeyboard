@@ -25,6 +25,9 @@
     <string name="enable_microphone">Enable microphone for offline dictation</string>
     <string name="microphone_ready">Microphone permission is ready.</string>
     <string name="speech_models_title">Offline speech models</string>
+    <string name="download_required_speech_models">Download required models for this language</string>
+    <string name="speech_models_queued">Started downloading %1$d required model files.</string>
+    <string name="speech_models_already_ready">The required model files are already installed.</string>
     <string name="speech_models_description">Download a model pack once to use offline voice typing. Model files stay on this device and are not included in the APK.</string>
     <string name="speech_models_license_warning">Upstream model licensing metadata is inconsistent. Review the source repository terms before installing model packs.</string>
     <string name="model_storage_summary">%1$s stored · %2$s available</string>
