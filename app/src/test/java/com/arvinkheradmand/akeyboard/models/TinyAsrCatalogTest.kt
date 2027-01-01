@@ -10,7 +10,7 @@ class TinyAsrCatalogTest {
         assertEquals(38, TinyAsrCatalog.speechPacks.size)
         assertTrue(TinyAsrCatalog.speechPacks.all {
             it.fileName.endsWith(".tzf.gz") &&
-                it.runtimeSha256.matches(Regex("[a-f0-9]{64}")) &&
+                it.runtimeSha256?.matches(Regex("[a-f0-9]{64}")) == true &&
                 it.languageCodes.isNotEmpty()
         })
     }
