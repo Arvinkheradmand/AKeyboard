@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
 )
 
 from .config import APP_NAME, DEFAULT_TRANSLATION_MODEL, DEFAULT_WHISPER_MODEL, LANGUAGES, load_settings, save_settings
-from .workers import LiveTranscriptionWorker, TranscriptionWorker, TranslationWorker
+from .workers import LiveTranscriptionWorker, ModelDownloadWorker, TranscriptionWorker, TranslationWorker
 
 
 class MainWindow(QMainWindow):
@@ -120,9 +120,12 @@ class MainWindow(QMainWindow):
         self.translation_model.setPlaceholderText("شناسهٔ Hugging Face یا مسیر مدل محلی")
         self.browse_model = QPushButton("انتخاب پوشهٔ مدل")
         self.browse_model.clicked.connect(self._choose_model)
+        self.download_model = QPushButton("دانلود مدل")
+        self.download_model.clicked.connect(self._download_model)
         model_row.addWidget(QLabel("مدل ترجمه"))
         model_row.addWidget(self.translation_model, 2)
         model_row.addWidget(self.browse_model)
+        model_row.addWidget(self.download_model)
         layout.addLayout(model_row)
         lang_row = QHBoxLayout()
         self.source_language = QComboBox()
@@ -236,6 +239,25 @@ class MainWindow(QMainWindow):
         path = QFileDialog.getExistingDirectory(self, "انتخاب پوشهٔ مدل ترجمه")
         if path:
             self.translation_model.setText(path)
+
+    def _download_model(self):
+        repo = self.translation_model.text().strip()
+        if not repo or Path(repo).expanduser().exists():
+            QMessageBox.information(self, "شناسهٔ مدل", "برای دانلود، شناسهٔ مدل Hugging Face را وارد کنید؛ برای مدل موجود از انتخاب پوشه استفاده کنید.")
+            return
+        destination = str(Path.home() / "AppData" / "Roaming" / "DesktopSpeechStudio" / "models")
+        worker = ModelDownloadWorker(repo, destination)
+        self.worker = worker
+        worker.status.connect(self.status_label.setText)
+        worker.completed.connect(self._model_downloaded)
+        worker.failed.connect(self._show_error)
+        worker.start()
+        self.download_model.setEnabled(False)
+        worker.finished.connect(lambda: self.download_model.setEnabled(True))
+
+    def _model_downloaded(self, path: str):
+        self.translation_model.setText(path)
+        self.status_label.setText("مدل دانلود و انتخاب شد.")
 
     def _save_transcript(self):
         text = self.transcript.toPlainText().strip()
