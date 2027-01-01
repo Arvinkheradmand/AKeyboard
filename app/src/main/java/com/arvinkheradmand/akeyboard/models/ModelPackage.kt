@@ -7,12 +7,10 @@ data class ModelPackage(
     val fileName: String,
     val downloadUrl: String,
     val expectedSizeBytes: Long? = null,
-    /** SHA-256 of the decompressed runtime file. Null means verify compressed bytes against a SHA-256 ETag. */
+    /** SHA-256 of the downloadable .gz artifact. Null means use the host's SHA-256 ETag. */
     val sha256: String?,
     val languageCodes: List<String>,
-    val shared: Boolean = false,
-    /** SHA-256 of the downloaded .gz archive, when published by the upstream manifest. */
-    val archiveSha256: String? = null
+    val shared: Boolean = false
 ) {
     init {
         require(id.matches(Regex("[a-zA-Z0-9_-]{1,80}"))) { "Invalid model identifier" }
@@ -24,7 +22,6 @@ data class ModelPackage(
         require(!url.path.contains("..")) { "Invalid model path" }
         require(expectedSizeBytes == null || expectedSizeBytes > 0)
         require(sha256 == null || sha256.matches(Regex("[a-fA-F0-9]{64}")))
-        require(archiveSha256 == null || archiveSha256.matches(Regex("[a-fA-F0-9]{64}")))
         require(languageCodes.isNotEmpty())
     }
 
