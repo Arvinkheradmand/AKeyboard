@@ -40,8 +40,13 @@ class ModelInstaller {
         val temporary = File(directory, "${model.installedFileName}.installing")
         val installed = File(directory, model.installedFileName)
         try {
-            val expectedArchiveHash = model.sha256 ?: remoteSha256(model.downloadUrl)
-                ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
+            // Prefer a pinned archive hash. For Xet-backed Hugging Face objects the ETag
+            // is not guaranteed to be the SHA-256 of the downloaded gzip bytes. When an
+            // extracted-runtime hash is pinned, verify that after decompression instead.
+            val expectedArchiveHash = model.sha256 ?: if (model.runtimeSha256 == null)
+                remoteSha256(model.downloadUrl)
+                    ?: throw SecurityException("The model host did not provide a verifiable SHA-256 checksum")
+                else null
 
             download(model, partial, control, onProgress)
             if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
@@ -50,14 +55,14 @@ class ModelInstaller {
             // it before decompression; hashing the extracted runtime file is wrong.
             // A stale partial from an older app version may be corrupt, so retry once
             // from byte zero before reporting an integrity failure.
-            if (!sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
+            if (expectedArchiveHash != null && !sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
                 partial.delete()
                 if (control.cancelled.get()) throw DownloadCancelledException()
                 if (control.paused.get()) throw DownloadPausedException()
                 download(model, partial, control, onProgress)
                 if (model.expectedSizeBytes != null && partial.length() != model.expectedSizeBytes)
                     throw IllegalStateException("Downloaded size does not match the manifest")
-                if (!sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
+                if (expectedArchiveHash != null && !sha256(partial).equals(expectedArchiveHash, ignoreCase = true)) {
                     partial.delete()
                     throw SecurityException("Downloaded archive SHA-256 verification failed after a clean retry")
                 }
@@ -82,6 +87,11 @@ class ModelInstaller {
             }
             if (!temporary.isFile || temporary.length() == 0L)
                 throw IllegalStateException("Decompressed model is empty")
+            model.runtimeSha256?.let { expected ->
+                if (!sha256(temporary).equals(expected, ignoreCase = true)) {
+                    throw SecurityException("Extracted runtime model SHA-256 verification failed")
+                }
+            }
             if (control.cancelled.get()) throw DownloadCancelledException()
             if (control.paused.get()) throw DownloadPausedException()
             Os.rename(temporary.absolutePath, installed.absolutePath)
